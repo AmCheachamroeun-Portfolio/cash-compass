@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { accountSchema } from '#shared/schemas'
+import type { Account } from '#shared/types/domain'
+
+const open = defineModel<boolean>('open', { required: true })
+const props = defineProps<{ account?: Account | null }>()
+const { store, data, currency } = useWorkspace()
+const { pending, run } = useAction()
+const form = ref(accountDraft(currency.value))
+
+watch(
+  open,
+  (value) => {
+    if (value) form.value = accountDraft(currency.value, props.account ?? undefined)
+  },
+  { immediate: true },
+)
+
+const used = computed(
+  () =>
+    !!props.account &&
+    (store.ledger.some(
+      (t) => t.accountId === props.account!.id || t.toAccountId === props.account!.id,
+    ) ||
+      data.value.accounts.find((a) => a.id === props.account!.id)?.balance !==
+        props.account.initialBalance),
+)
+
+function validate() {
+  const parsed = accountSchema.safeParse(accountPayload(form.value))
+  return parsed.success
+    ? []
+    : parsed.error.issues.map((i) => ({ name: String(i.path[0]), message: i.message }))
+}
+
+async function submit() {
+  const input = accountSchema.parse(accountPayload(form.value))
+  const done = await run(
+    () => store.mutate((repo) => repo.saveAccount(input, props.account?.id)),
+    props.account ? 'Account updated' : 'Account added',
+  )
+  if (done) open.value = false
+}
+</script>
+
+<template>
+  <UModal v-model:open="open" :title="account ? 'Edit account' : 'New account'">
+    <template #body>
+      <UForm
+        id="account-form"
+        :state="form"
+        :validate="validate"
+        class="space-y-4"
+        @submit="submit"
+      >
+        <AccountFields v-model="form" :lock-currency="used" />
+      </UForm>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton color="neutral" variant="ghost" @click="open = false">Cancel</UButton>
+        <UButton type="submit" form="account-form" :loading="pending">{{
+          account ? 'Save changes' : 'Add account'
+        }}</UButton>
+      </div>
+    </template>
+  </UModal>
+</template>

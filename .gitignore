@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+.nuxt/
+.output/
+.nitro/
+.cache/
+.data/
+dist/
+.vercel/
+*.tsbuildinfo
+
+# Environment files: only the example is committed
+.env
+.env.*
+!.env.example
+
+# Logs, coverage, editor and system files
+*.log
+logs/
+coverage/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/

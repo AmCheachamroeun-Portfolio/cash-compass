@@ -1,0 +1,32 @@
+<script setup lang="ts">
+const { isDemo } = useAppMode()
+const demo = useDemoControls()
+</script>
+
+<template>
+  <div v-if="isDemo" class="rounded-md border border-dashed border-accented p-3">
+    <p class="flex items-center gap-1.5 text-[13px] font-medium text-highlighted">
+      <UIcon name="i-lucide-flask-conical" class="size-3.5 text-brass-500" />
+      Demo workspace
+    </p>
+    <p class="mt-1 text-xs leading-relaxed text-muted">
+      Fictional data, saved only in this browser.
+    </p>
+    <div class="mt-2 flex gap-3 text-xs font-medium">
+      <button
+        type="button"
+        class="cursor-pointer rounded text-primary hover:underline"
+        @click="demo.reset"
+      >
+        Reset data
+      </button>
+      <button
+        type="button"
+        class="cursor-pointer rounded text-muted hover:underline"
+        @click="demo.exit"
+      >
+        Exit demo
+      </button>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,9 @@
+node_modules
+.nuxt
+.output
+.data
+coverage
+package-lock.json
+public/brand
+public/favicon.svg
+app/components/brand/AppLogo.vue
