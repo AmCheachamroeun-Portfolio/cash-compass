@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Offline · CashCompass</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --canvas: #f5f5f2;
+        --text: #121513;
+        --muted: #61665f;
+        --action: #176b5b;
+        --action-text: #ffffff;
+      }
+      :root.dark {
+        color-scheme: dark;
+        --canvas: #0c0f0e;
+        --text: #f4f6f4;
+        --muted: #9aa29b;
+        --action: #7fc2b0;
+        --action-text: #071f1b;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: var(--canvas);
+        color: var(--text);
+        font:
+          15px/1.6 ui-sans-serif,
+          system-ui,
+          'Noto Sans Khmer',
+          'Khmer OS System',
+          'Khmer Sangam MN',
+          'Leelawadee UI',
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 22rem;
+        padding: 2rem 1.5rem;
+      }
+      h1 {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 1.35rem;
+        line-height: 1.45;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 1.5rem;
+        border: 0;
+        border-radius: 0.375rem;
+        padding: 0.55rem 1.1rem;
+        background: var(--action);
+        color: var(--action-text);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--action);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/brand/icon-192.png" width="56" height="56" alt="CashCompass" />
+      <h1 id="title">You are offline</h1>
+      <p id="detail">
+        CashCompass needs a connection to open. Records you have already saved are not affected.
+      </p>
+      <button id="retry" type="button">Try again</button>
+    </main>
+    <script>
+      // Follows the language and appearance chosen in the app.
+      var theme = null
+      try {
+        theme = localStorage.getItem('nuxt-color-mode')
+      } catch {
+        // Storage may be blocked; the device setting still applies.
+      }
+      if (
+        theme === 'dark' ||
+        (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      )
+        document.documentElement.className = 'dark'
+      if (/(^|;\s*)cc-locale=km(;|$)/.test(document.cookie)) {
+        document.documentElement.lang = 'km'
+        document.title = 'ក្រៅបណ្ដាញ · CashCompass'
+        document.getElementById('title').textContent = 'អ្នកកំពុងនៅក្រៅបណ្ដាញ'
+        document.getElementById('detail').textContent =
+          'CashCompass ត្រូវការអ៊ីនធឺណិតដើម្បីបើក។ កំណត់ត្រាដែលអ្នកបានរក្សាទុករួចហើយ មិនរងផលប៉ះពាល់ទេ។'
+        document.getElementById('retry').textContent = 'ព្យាយាមម្ដងទៀត'
+      }
+      document.getElementById('retry').addEventListener('click', function () {
+        location.reload()
+      })
+    </script>
+  </body>
+</html>

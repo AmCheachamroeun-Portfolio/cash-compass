@@ -7,6 +7,8 @@ const props = defineProps<{ account?: Account | null }>()
 const { store, data, currency } = useWorkspace()
 const { pending, run } = useAction()
 const form = ref(accountDraft(currency.value))
+const { t } = useLanguage()
+const { say } = useErrorText()
 
 watch(
   open,
@@ -20,7 +22,7 @@ const used = computed(
   () =>
     !!props.account &&
     (store.ledger.some(
-      (t) => t.accountId === props.account!.id || t.toAccountId === props.account!.id,
+      (item) => item.accountId === props.account!.id || item.toAccountId === props.account!.id,
     ) ||
       data.value.accounts.find((a) => a.id === props.account!.id)?.balance !==
         props.account.initialBalance),
@@ -30,21 +32,21 @@ function validate() {
   const parsed = accountSchema.safeParse(accountPayload(form.value))
   return parsed.success
     ? []
-    : parsed.error.issues.map((i) => ({ name: String(i.path[0]), message: i.message }))
+    : parsed.error.issues.map((i) => ({ name: String(i.path[0]), message: say(i.message) }))
 }
 
 async function submit() {
   const input = accountSchema.parse(accountPayload(form.value))
   const done = await run(
     () => store.mutate((repo) => repo.saveAccount(input, props.account?.id)),
-    props.account ? 'Account updated' : 'Account added',
+    t(props.account ? 'account.updated' : 'account.added'),
   )
   if (done) open.value = false
 }
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="account ? 'Edit account' : 'New account'">
+  <UModal v-model:open="open" :title="t(account ? 'account.edit' : 'account.new')">
     <template #body>
       <UForm
         id="account-form"
@@ -58,9 +60,11 @@ async function submit() {
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="open = false">Cancel</UButton>
+        <UButton color="neutral" variant="ghost" @click="open = false">{{
+          t('ui.cancel')
+        }}</UButton>
         <UButton type="submit" form="account-form" :loading="pending">{{
-          account ? 'Save changes' : 'Add account'
+          t(account ? 'ui.saveChanges' : 'account.add')
         }}</UButton>
       </div>
     </template>

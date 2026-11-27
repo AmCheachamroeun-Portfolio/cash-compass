@@ -109,3 +109,10 @@ export const MAX_DEMO_RECEIPT_BYTES = 400 * 1024
 export const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const
 export const MAX_IMPORT_ROWS = 2000
 export const MAX_RECURRING_PER_RUN = 400
+
+/** Groups of in-app notices that can each be switched off. */
+export const NOTIFICATION_CATEGORIES = ['payments', 'budgets', 'goals', 'cashFlow'] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+export const MAX_NOTIFICATION_KEYS = 200
+export const NOTIFICATION_KEY_PATTERN =
+  /^(payment|subscription|budget|goal-done|goal-due|goal-late|negative):[A-Za-z0-9.:-]{1,140}$/

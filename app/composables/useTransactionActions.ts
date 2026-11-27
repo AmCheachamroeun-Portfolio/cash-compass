@@ -5,19 +5,23 @@ export function useTransactionActions() {
   const editor = useTransactionEditor()
   const confirm = useConfirm()
   const { run } = useAction()
+  const { t } = useLanguage()
 
   async function remove(transaction: Transaction) {
     const currency = accountsById.value.get(transaction.accountId)!.currency
     const yes = await confirm.ask({
-      title: 'Delete transaction?',
-      description: `“${transaction.description}” (${money(transaction.amount, currency)}) will be removed and balances recalculated.`,
-      confirmLabel: 'Delete',
+      title: t('tx.deleteTitle'),
+      description: t('tx.deleteDescription', {
+        name: transaction.description,
+        amount: money(transaction.amount, currency),
+      }),
+      confirmLabel: t('ui.delete'),
       destructive: true,
     })
     if (yes) {
       await run(
         () => store.mutate((repo) => repo.deleteTransaction(transaction.id)),
-        'Transaction deleted',
+        t('tx.deleted'),
       )
     }
   }
@@ -37,12 +41,16 @@ export function useTransactionActions() {
 
   const menu = (transaction: Transaction) => [
     [
-      { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => editor.edit(transaction) },
-      { label: 'Duplicate', icon: 'i-lucide-copy', onSelect: () => editor.duplicate(transaction) },
+      { label: t('ui.edit'), icon: 'i-lucide-pencil', onSelect: () => editor.edit(transaction) },
+      {
+        label: t('tx.duplicate'),
+        icon: 'i-lucide-copy',
+        onSelect: () => editor.duplicate(transaction),
+      },
       ...(transaction.receiptPath
         ? [
             {
-              label: 'View receipt',
+              label: t('tx.viewReceipt'),
               icon: 'i-lucide-paperclip',
               onSelect: () => openReceipt(transaction),
             },
@@ -51,7 +59,7 @@ export function useTransactionActions() {
     ],
     [
       {
-        label: 'Delete',
+        label: t('ui.delete'),
         icon: 'i-lucide-trash-2',
         color: 'error' as const,
         onSelect: () => remove(transaction),

@@ -49,7 +49,8 @@ export function dueOccurrences(
   const dates: ISODate[] = []
   let next = rule.nextDate
   if (rule.status !== 'active') return { dates, nextDate: next }
-  while (next && next <= today && dates.length < limit) {
+  const last = rule.endDate && rule.endDate < today ? rule.endDate : today
+  while (next && next <= last && dates.length < limit) {
     dates.push(next)
     next = firstOccurrenceFrom(rule, shiftDays(next, 1))
   }
@@ -99,27 +100,34 @@ export function upcomingPayments(
   return upcoming.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export function describeFrequency(frequency: Frequency, interval: number): string {
-  const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[frequency]
-  return interval === 1
-    ? frequency.charAt(0).toUpperCase() + frequency.slice(1)
-    : `Every ${interval} ${unit}s`
-}
-
 const later = (a: ISODate, b: ISODate) => (a > b ? a : b)
 
-/** Next date after creating or editing a schedule. */
+/**
+ * Next date after creating or editing a schedule.
+ * Editing never records a period that the schedule has already been through, and
+ * turning a paused schedule back on skips what fell due while it was paused.
+ */
 export function nextDateOnSave(
-  input: Schedule,
+  input: Schedule & Pick<RecurringRule, 'status'>,
   existing: RecurringRule | null,
   lastRecorded: ISODate | null,
+  today: ISODate,
 ): ISODate | null {
+  if (existing?.status === 'paused' && input.status === 'active') {
+    return nextDateOnResume(input, lastRecorded, today)
+  }
   const unchanged =
     existing &&
     existing.startDate === input.startDate &&
     existing.frequency === input.frequency &&
     existing.interval === input.interval
   if (unchanged && existing.nextDate) return firstOccurrenceFrom(input, existing.nextDate)
+  // Changing the dates of a schedule that has already recorded something: it has been
+  // handled up to its old next date, or up to today if that date is still ahead.
+  if (existing?.nextDate && lastRecorded) {
+    const handled = existing.nextDate < today ? existing.nextDate : today
+    return firstOccurrenceFrom(input, later(shiftDays(lastRecorded, 1), handled))
+  }
   return scheduleNextDate(input, lastRecorded)
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useLanguage()
 const { request, answer } = useConfirm()
 const open = computed({
   get: () => request.value !== null,
@@ -18,7 +19,9 @@ const open = computed({
   >
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="answer(false)">Cancel</UButton>
+        <UButton color="neutral" variant="ghost" @click="answer(false)">{{
+          t('ui.cancel')
+        }}</UButton>
         <UButton :color="request?.destructive ? 'error' : 'primary'" @click="answer(true)">
           {{ request?.confirmLabel }}
         </UButton>

@@ -18,17 +18,21 @@ export function chartOption(
   currency: CurrencyCode,
   labels: string[],
   series: Series[],
-  { zeroBased = true }: { zeroBased?: boolean } = {},
+  { zeroBased = true, locale = 'en-US' }: { zeroBased?: boolean; locale?: string } = {},
 ) {
   const reduced =
     import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const money = (value: unknown) => formatMoney(String(value ?? 0), currency)
+  // A gap in a series arrives as NaN.
+  const money = (value: unknown) =>
+    Number.isFinite(Number(value ?? 0))
+      ? formatMoney(String(value ?? 0), currency, { locale })
+      : '—'
   const legend = series.length > 1
 
   return {
     animation: !reduced,
     animationDuration: 350,
-    textStyle: { fontFamily: "'Geist Variable', sans-serif" },
+    textStyle: { fontFamily: "'Geist Variable', 'Noto Sans Khmer Variable', sans-serif" },
     grid: { left: 0, right: 6, top: legend ? 36 : 12, bottom: 0, containLabel: true },
     legend: legend
       ? {
@@ -75,7 +79,8 @@ export function chartOption(
       axisLabel: {
         color: theme.muted,
         fontSize: 11,
-        formatter: (value: number) => formatMoney(String(value), currency, { compact: true }),
+        formatter: (value: number) =>
+          formatMoney(String(value), currency, { compact: true, locale }),
       },
     },
     series: series.map((item) => {

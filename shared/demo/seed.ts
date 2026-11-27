@@ -376,6 +376,20 @@ export function createDemoState(today: ISODate): DemoState {
     goals,
     contributions,
     recurring,
-    rates: [{ id: uuid(8, 1), base: 'USD', quote: 'KHR', rate: '4100' }],
+    notifications: { read: [], muted: [] },
+    // An opening rate and two later changes, so history and today differ visibly.
+    rates: (
+      [
+        [null, '4050'],
+        [day(shiftMonth(monthOf(today), -7), 1), '4080'],
+        [day(shiftMonth(monthOf(today), -2), 1), '4100'],
+      ] as const
+    ).map(([effectiveDate, rate], n) => ({
+      id: uuid(8, n + 1),
+      base: 'USD' as const,
+      quote: 'KHR' as const,
+      rate,
+      effectiveDate,
+    })),
   }
 }

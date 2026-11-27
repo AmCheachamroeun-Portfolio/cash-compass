@@ -4,6 +4,7 @@ import type {
   CURRENCY_CODES,
   DATE_FORMATS,
   FREQUENCIES,
+  NotificationCategory,
 } from '../finance/constants'
 
 export type CurrencyCode = (typeof CURRENCY_CODES)[number]
@@ -135,6 +136,15 @@ export interface ExchangeRate {
   quote: CurrencyCode
   /** One unit of `base` equals `rate` units of `quote`. */
   rate: string
+  /** First day the rate applies. `null` is the opening rate, used when no dated rate does. */
+  effectiveDate: ISODate | null
+}
+
+export interface NotificationSettings {
+  /** Keys of notices that have been read. */
+  read: string[]
+  /** Groups of notices that are switched off. */
+  muted: NotificationCategory[]
 }
 
 export interface Workspace {
@@ -147,6 +157,7 @@ export interface Workspace {
   contributions: Contribution[]
   recurring: RecurringRule[]
   rates: ExchangeRate[]
+  notifications: NotificationSettings
 }
 
 export interface TransactionQuery {

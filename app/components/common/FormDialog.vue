@@ -2,6 +2,7 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { z } from 'zod'
 
+const { t } = useLanguage()
 defineProps<{
   title: string
   description?: string
@@ -14,13 +15,14 @@ defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ submit: [data: never] }>()
 const id = useId()
+const { localized } = useErrorText()
 const submit = (event: FormSubmitEvent<unknown>) => emit('submit', event.data as never)
 </script>
 
 <template>
   <UModal v-model:open="open" :title="title" :description="description">
     <template #body>
-      <UForm :id="id" :schema="schema" :state="state" class="space-y-4" @submit="submit">
+      <UForm :id="id" :schema="localized(schema)" :state="state" class="space-y-4" @submit="submit">
         <slot />
       </UForm>
     </template>
@@ -28,7 +30,7 @@ const submit = (event: FormSubmitEvent<unknown>) => emit('submit', event.data as
       <div class="flex w-full items-center gap-2">
         <slot name="extra" />
         <UButton class="ml-auto" color="neutral" variant="ghost" @click="open = false">
-          Cancel
+          {{ t('ui.cancel') }}
         </UButton>
         <UButton
           type="submit"

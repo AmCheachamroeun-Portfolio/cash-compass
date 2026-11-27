@@ -13,12 +13,6 @@ import { compareMoney, ratio, subtractMoney } from './money'
 
 export type BudgetStatus = 'healthy' | 'approaching' | 'exceeded'
 
-export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
-  healthy: 'On track',
-  approaching: 'Near limit',
-  exceeded: 'Over budget',
-}
-
 export interface BudgetProgress {
   budget: Budget
   spent: Money
@@ -48,7 +42,7 @@ export function budgetProgress(
     if (transaction.type !== 'expense' || !inRange(transaction.date, range)) continue
     if (budget.categoryId && transaction.categoryId !== budget.categoryId) continue
     const source = currencies.get(transaction.accountId)
-    if (source) tally.add(transaction.amount, source)
+    if (source) tally.add(transaction.amount, source, transaction.date)
   }
   return {
     budget,

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+const { t } = useLanguage()
 withDefaults(defineProps<{ rows?: number }>(), { rows: 5 })
 </script>
 
 <template>
-  <div role="status" aria-label="Loading" class="divide-y divide-muted">
+  <div role="status" :aria-label="t('state.loading')" class="divide-y divide-muted">
     <div v-for="n in rows" :key="n" class="flex items-center gap-3 px-5 py-3.5">
       <USkeleton class="size-8" />
       <div class="flex-1 space-y-1.5">

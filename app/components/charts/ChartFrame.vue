@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useLanguage()
 /** Reserves space, defers the chart library and offers the same data as a table. */
 withDefaults(
   defineProps<{
@@ -19,8 +20,8 @@ withDefaults(
       v-if="empty"
       compact
       icon="i-lucide-chart-column"
-      title="Nothing to chart yet"
-      description="Data appears here once there is activity in this period."
+      :title="t('ui.chartEmpty')"
+      :description="t('ui.chartEmptyHint')"
       class="h-full justify-center"
     />
     <template v-else>

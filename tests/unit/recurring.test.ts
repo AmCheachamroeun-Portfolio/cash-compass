@@ -84,9 +84,9 @@ describe('recurring schedules', () => {
 
   it('never goes back over recorded dates when a schedule is edited', () => {
     const changed = { ...rule(), startDate: '2026-01-15' }
-    expect(nextDateOnSave(changed, rule({ nextDate: '2026-04-30' }), '2026-03-31')).toBe(
-      '2026-04-15',
-    )
+    expect(
+      nextDateOnSave(changed, rule({ nextDate: '2026-04-30' }), '2026-03-31', '2026-04-10'),
+    ).toBe('2026-04-15')
   })
 
   it('skips missed payments when resumed', () => {
@@ -109,5 +109,37 @@ describe('recurring schedules', () => {
       14,
     )
     expect(result.map((r) => r.date)).toEqual(['2026-03-20', '2026-03-27', '2026-03-31'])
+  })
+})
+
+describe('editing a schedule', () => {
+  const monthly = rule({ startDate: '2026-01-01', nextDate: '2026-12-01' })
+
+  it('does not record a second payment for a period already covered', () => {
+    const moved = { ...monthly, startDate: '2026-01-25' }
+    expect(nextDateOnSave(moved, monthly, '2026-11-01', '2026-11-27')).toBe('2026-12-25')
+  })
+
+  it('keeps occurrences that are due but not yet recorded', () => {
+    const waiting = { ...monthly, nextDate: '2026-11-01' }
+    const weekly = { ...waiting, frequency: 'weekly' as const }
+    expect(nextDateOnSave(weekly, waiting, '2026-10-01', '2026-11-27')! >= '2026-11-01').toBe(true)
+  })
+
+  it('applies a corrected start date to a schedule that has recorded nothing', () => {
+    const future = rule({ startDate: '2026-12-01', nextDate: '2026-12-01' })
+    const earlier = { ...future, startDate: '2026-10-01' }
+    expect(nextDateOnSave(earlier, future, null, '2026-11-27')).toBe('2026-10-01')
+  })
+
+  it('skips the paused period when a schedule is turned back on in the form', () => {
+    const paused = { ...monthly, status: 'paused' as const, nextDate: '2026-03-01' }
+    const active = { ...paused, status: 'active' as const }
+    expect(nextDateOnSave(active, paused, '2026-02-01', '2026-11-27')).toBe('2026-12-01')
+  })
+
+  it('records nothing after the end date', () => {
+    const ended = rule({ endDate: '2026-02-01', nextDate: '2026-03-31' })
+    expect(dueOccurrences(ended, '2026-12-31').dates).toEqual([])
   })
 })

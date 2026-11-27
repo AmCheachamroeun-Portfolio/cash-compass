@@ -1,11 +1,16 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/noto-sans-khmer';
 
 /* CashCompass design tokens. Pine is the product accent, brass marks direction
    (the compass needle and money going out in charts), graphite carries the rest. */
 @theme static {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Geist has no Khmer letters, so Khmer text falls through to Noto Sans Khmer
+     (loaded only when a page needs it) and then to the device's own Khmer font. */
+  --font-sans:
+    'Geist Variable', 'Noto Sans Khmer Variable', 'Noto Sans Khmer', 'Khmer OS System',
+    'Khmer Sangam MN', 'Leelawadee UI', ui-sans-serif, system-ui, sans-serif;
 
   --color-pine-50: #eef7f4;
   --color-pine-100: #d6ece5;
@@ -68,11 +73,14 @@
   --ui-border: #e4e5e0;
   --ui-border-muted: #ecede9;
   --ui-border-accented: #cfd1cb;
-  --ui-text-dimmed: #8a8f87;
+  --ui-text-dimmed: #6f746c;
   --ui-text-muted: #61665f;
   --ui-text-toned: #474c47;
   --ui-text: #2c312d;
   --ui-text-highlighted: #121513;
+  /* One step darker than the library default, so that links, selected items and
+     button labels reach 4.5:1 contrast on the light surfaces. */
+  --ui-primary: var(--color-pine-600);
 }
 
 .dark {
@@ -83,11 +91,12 @@
   --ui-border: #262c29;
   --ui-border-muted: #202522;
   --ui-border-accented: #38403b;
-  --ui-text-dimmed: #727a74;
+  --ui-text-dimmed: #808881;
   --ui-text-muted: #9aa29b;
   --ui-text-toned: #bcc2bd;
   --ui-text: #d9ddd9;
   --ui-text-highlighted: #f4f6f4;
+  --ui-primary: var(--color-pine-400);
 }
 
 @layer base {
@@ -134,4 +143,25 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Khmer stacks vowels and subscripts above and below the line. It needs taller
+   lines than Latin text, and letters must not be squeezed together. These rules
+   sit outside the layers so that they also win over sizing utilities. */
+html:lang(km) {
+  --text-xs--line-height: 1.7;
+  --text-sm--line-height: 1.65;
+  --text-base--line-height: 1.7;
+  --text-lg--line-height: 1.65;
+  --text-xl--line-height: 1.55;
+  --text-2xl--line-height: 1.5;
+  --text-3xl--line-height: 1.5;
+  --tracking-tight: 0em;
+}
+html:lang(km) body {
+  line-height: 1.65;
+}
+html:lang(km) :is(h1, h2, h3) {
+  letter-spacing: normal;
+  line-height: 1.45;
 }

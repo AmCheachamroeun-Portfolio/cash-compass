@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isSupabaseConfigured } from '#shared/config'
 import { DomainError } from '#shared/finance/errors'
 import type { Database } from '#shared/types/database.types'
+import { createRateLimiter, userRateRule } from './rate-limit'
 
 export interface ApiContext {
   event: H3Event
@@ -26,12 +27,25 @@ async function requireSession(event: H3Event): Promise<ApiContext> {
   return { event, db, userId: claims.sub, email: String(claims.email ?? '') }
 }
 
+const userLimit = createRateLimiter()
+
+function limitPerUser({ event, userId }: ApiContext): void {
+  const rule = userRateRule(event.method, event.path.split('?')[0]!.replace(/\/+$/, ''))
+  const result = userLimit(`${userId}:${rule.name}`, rule.limit, Date.now(), rule.windowMs)
+  if (!result.allowed) {
+    setResponseHeader(event, 'Retry-After', result.retryAfter)
+    throw new DomainError('Too many requests. Wait a moment and try again.', 429)
+  }
+}
+
 /** Authenticated endpoint with consistent, non-revealing error responses. */
 export function defineApiHandler<T>(handler: (context: ApiContext) => Promise<T>) {
   return defineEventHandler(async (event) => {
     try {
       setResponseHeader(event, 'Cache-Control', 'private, no-store')
-      const result = await handler(await requireSession(event))
+      const context = await requireSession(event)
+      limitPerUser(context)
+      const result = await handler(context)
       return result ?? { ok: true }
     } catch (error) {
       if (error instanceof DomainError) {

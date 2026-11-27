@@ -1,5 +1,6 @@
 import Big from 'big.js'
 import type { CurrencyCode, Money } from '../types/domain'
+import { numberLocale } from '../i18n'
 import { CURRENCIES } from './constants'
 
 export const decimal = (value: Big.BigSource): Big => new Big(value)
@@ -39,18 +40,20 @@ const formatters = new Map<string, Intl.NumberFormat>()
 export interface FormatOptions {
   signed?: boolean
   compact?: boolean
+  /** `Intl` locale. It changes digits, separators and symbol placement, never the value. */
+  locale?: string
 }
 
 export function formatMoney(
   amount: Money,
   currency: CurrencyCode,
-  { signed = false, compact = false }: FormatOptions = {},
+  { signed = false, compact = false, locale = 'en-US' }: FormatOptions = {},
 ): string {
-  const key = `${currency}:${signed}:${compact}`
+  const key = `${locale}:${currency}:${signed}:${compact}`
   let formatter = formatters.get(key)
   if (!formatter) {
     const decimals = currencyDecimals(currency)
-    formatter = new Intl.NumberFormat('en-US', {
+    formatter = new Intl.NumberFormat(numberLocale(locale), {
       style: 'currency',
       currency,
       signDisplay: signed ? 'exceptZero' : 'auto',
@@ -61,5 +64,7 @@ export function formatMoney(
     formatters.set(key, formatter)
   }
   // Intl accepts decimal strings and formats them without a float round trip.
-  return formatter.format(roundMoney(amount, currency) as unknown as number)
+  const text = formatter.format(roundMoney(amount, currency) as unknown as number)
+  // In Khmer, riel amounts carry the riel sign after the number.
+  return locale.startsWith('km') && currency === 'KHR' ? `${text.replace(/KHR\s?/, '')}៛` : text
 }

@@ -10,20 +10,24 @@ const props = defineProps<{
   toCurrency?: CurrencyCode
 }>()
 
+const { locale } = useLanguage()
+const format = (amount: string, currency: CurrencyCode) =>
+  formatMoney(amount, currency, { locale: locale.value })
+
 const view = computed(() => {
   const t = props.transaction
   if (t.type === 'income')
-    return { text: `+${formatMoney(t.amount, props.currency)}`, tone: 'text-positive' }
+    return { text: `+${format(t.amount, props.currency)}`, tone: 'text-positive' }
   if (t.type === 'expense')
-    return { text: `−${formatMoney(t.amount, props.currency)}`, tone: 'text-highlighted' }
+    return { text: `−${format(t.amount, props.currency)}`, tone: 'text-highlighted' }
   if (props.perspective && t.toAccountId === props.perspective) {
     return {
-      text: `+${formatMoney(t.toAmount!, props.toCurrency ?? props.currency)}`,
+      text: `+${format(t.toAmount!, props.toCurrency ?? props.currency)}`,
       tone: 'text-muted',
     }
   }
   const sign = props.perspective ? '−' : ''
-  return { text: `${sign}${formatMoney(t.amount, props.currency)}`, tone: 'text-muted' }
+  return { text: `${sign}${format(t.amount, props.currency)}`, tone: 'text-muted' }
 })
 </script>
 

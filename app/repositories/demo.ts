@@ -12,35 +12,51 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /** Keeps the fictional workspace in this browser. Nothing is sent anywhere. */
 export function createDemoRepository(storage: Storage): FinanceRepository & { reset(): void } {
-  let cached: engine.DemoState | null = null
+  // The parsed state, and the stored text it came from. Another tab may change the
+  // stored copy at any time, so it is compared before the parsed one is reused.
+  let cached: { state: engine.DemoState; text: string | null } | null = null
+
+  const read = (): string | null => {
+    try {
+      return storage.getItem(DEMO_STORAGE_KEY)
+    } catch {
+      return null
+    }
+  }
 
   function load(): engine.DemoState {
-    if (cached) return cached
+    const text = read()
+    if (cached && cached.text === text) return cached.state
     try {
-      const saved = JSON.parse(storage.getItem(DEMO_STORAGE_KEY) ?? 'null')
-      if (saved?.version === 1 && Array.isArray(saved.transactions)) return (cached = saved)
+      const saved = JSON.parse(text ?? 'null')
+      if (saved?.version === 1 && Array.isArray(saved.transactions)) {
+        cached = { state: engine.upgradeDemoState(saved), text }
+        return cached.state
+      }
     } catch {
-      // Unreadable or blocked storage: start from fresh sample data.
+      // Unreadable storage: start from fresh sample data.
     }
-    cached = createDemoState(todayISO())
+    const state = createDemoState(todayISO())
     try {
-      storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(cached))
+      storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state))
     } catch {
       // Private browsing may refuse writes; the demo then lasts for this visit.
     }
-    return cached
+    cached = { state, text: read() }
+    return state
   }
 
   /** Changes are applied to a copy and committed only if every step succeeds. */
   async function write<T>(change: (draft: engine.DemoState) => T): Promise<T> {
     const draft = structuredClone(load())
     const result = change(draft)
+    const text = JSON.stringify(draft)
     try {
-      storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(draft))
+      storage.setItem(DEMO_STORAGE_KEY, text)
     } catch {
       throw new DomainError('Browser storage is full. Remove a receipt or reset the demo.')
     }
-    cached = draft
+    cached = { state: draft, text }
     return result
   }
 
@@ -90,7 +106,9 @@ export function createDemoRepository(storage: Storage): FinanceRepository & { re
       run((s) => engine.setRecurringStatus(s, id, status, today)),
     deleteRecurring: (id) => run((s) => engine.deleteRecurring(s, id)),
     processRecurring: (today) => write((s) => engine.processRecurring(s, today)),
-    saveRate: (input) => run((s) => engine.saveRate(s, input)),
+    setNotificationsRead: (input) => run((s) => engine.setNotificationsRead(s, input)),
+    setMutedNotifications: (input) => run((s) => engine.setMutedNotifications(s, input)),
+    saveRate: (input, id) => run((s) => engine.saveRate(s, input, id)),
     deleteRate: (id) => run((s) => engine.deleteRate(s, id)),
     updateProfile: (input) => run((s) => engine.updateProfile(s, input)),
     updatePreferences: (input) => run((s) => engine.updatePreferences(s, input)),

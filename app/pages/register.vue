@@ -3,7 +3,9 @@ import type { z } from 'zod'
 import { registerSchema } from '#shared/schemas'
 
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Create account' })
+const { t } = useLanguage()
+const { localized } = useErrorText()
+useHead({ title: () => t('auth.registerTitle') })
 
 const { isConfigured, leaveDemo } = useAppMode()
 const client = useSupabaseClient()
@@ -46,48 +48,44 @@ async function submit(event: { data: z.output<typeof registerSchema> }) {
 <template>
   <AuthCard
     v-if="sentTo"
-    title="Check your email"
-    :description="`If ${sentTo} can be registered, a confirmation link is on its way.`"
+    :title="t('auth.checkEmail')"
+    :description="t('auth.confirmSent', { email: sentTo })"
   >
     <p class="text-sm text-muted">
-      Open the link in this browser to finish setting up your account.
+      {{ t('auth.openToFinish') }}
     </p>
-    <UButton to="/login" color="neutral" variant="outline" block class="mt-5"
-      >Back to sign in</UButton
-    >
+    <UButton to="/login" color="neutral" variant="outline" block class="mt-5">{{
+      t('auth.backToSignIn')
+    }}</UButton>
   </AuthCard>
-  <AuthCard v-else title="Create your account" description="Your records are private to you.">
+  <AuthCard v-else :title="t('auth.createTitle')" :description="t('auth.createHint')">
     <SetupNotice v-if="!isConfigured" />
     <UForm
-      :schema="registerSchema"
+      :schema="localized(registerSchema)"
       :state="state"
       :disabled="!isConfigured"
       class="space-y-4"
       @submit="submit"
     >
       <AuthMessage :message="message" />
-      <UFormField label="Your name" name="displayName">
+      <UFormField :label="t('auth.yourName')" name="displayName">
         <UInput v-model="state.displayName" autocomplete="name" :maxlength="60" size="lg" />
       </UFormField>
-      <UFormField label="Email" name="email">
+      <UFormField :label="t('auth.email')" name="email">
         <UInput v-model="state.email" type="email" autocomplete="email" size="lg" />
       </UFormField>
-      <UFormField
-        label="Password"
-        name="password"
-        help="At least 8 characters, with a letter and a number."
-      >
+      <UFormField :label="t('auth.password')" name="password" :help="t('auth.passwordHint')">
         <PasswordInput v-model="state.password" autocomplete="new-password" />
       </UFormField>
-      <UButton type="submit" block size="lg" :loading="pending" :disabled="!isConfigured"
-        >Create account</UButton
-      >
+      <UButton type="submit" block size="lg" :loading="pending" :disabled="!isConfigured">{{
+        t('auth.createButton')
+      }}</UButton>
     </UForm>
     <template #footer>
-      Already registered?
-      <NuxtLink to="/login" class="rounded font-medium text-primary hover:underline"
-        >Sign in</NuxtLink
-      >
+      {{ t('auth.registered') }}
+      <NuxtLink to="/login" class="rounded font-medium text-primary hover:underline">{{
+        t('auth.signInTitle')
+      }}</NuxtLink>
     </template>
   </AuthCard>
 </template>

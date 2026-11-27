@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Account } from '#shared/types/domain'
 
+const { t } = useLanguage()
 const { store, data } = useWorkspace()
 const { run } = useAction()
 const confirm = useConfirm()
@@ -15,24 +16,23 @@ function edit(account: Account | null) {
 async function toggle(account: Account) {
   if (!account.archivedAt) {
     const yes = await confirm.ask({
-      title: `Archive “${account.name}”?`,
-      description:
-        'Its balance will no longer count toward totals, and its recurring payments will be paused. History is kept.',
-      confirmLabel: 'Archive',
+      title: t('account.archiveTitle', { name: account.name }),
+      description: t('accountAdmin.archiveHint'),
+      confirmLabel: t('account.archive'),
     })
     if (!yes) return
   }
   await run(
     () => store.mutate((repo) => repo.setAccountArchived(account.id, !account.archivedAt)),
-    account.archivedAt ? 'Account restored' : 'Account archived',
+    t(account.archivedAt ? 'account.restored' : 'account.archivedDone'),
   )
 }
 </script>
 
 <template>
-  <Panel title="Accounts" description="Edit, archive or restore accounts." flush>
+  <Panel :title="t('nav.accounts')" :description="t('accountAdmin.hint')" flush>
     <template #actions>
-      <UButton size="sm" icon="i-lucide-plus" @click="edit(null)">New account</UButton>
+      <UButton size="sm" icon="i-lucide-plus" @click="edit(null)">{{ t('account.new') }}</UButton>
     </template>
     <ul class="divide-y divide-muted border-t border-muted">
       <li
@@ -46,7 +46,10 @@ async function toggle(account: Account) {
           class="min-w-0 flex-1 truncate rounded text-sm hover:underline"
           :class="account.archivedAt ? 'text-muted' : 'text-highlighted'"
         >
-          {{ account.name }}<span v-if="account.archivedAt" class="text-xs"> · Archived</span>
+          {{ account.name
+          }}<span v-if="account.archivedAt" class="text-xs">{{
+            t('categoryAdmin.archivedSuffix')
+          }}</span>
         </NuxtLink>
         <span class="text-xs text-muted">{{ account.currency }}</span>
         <UButton
@@ -54,7 +57,7 @@ async function toggle(account: Account) {
           color="neutral"
           variant="ghost"
           size="sm"
-          :aria-label="`Edit ${account.name}`"
+          :aria-label="t('categoryAdmin.editNamed', { name: account.name })"
           @click="edit(account)"
         />
         <UButton
@@ -62,7 +65,11 @@ async function toggle(account: Account) {
           color="neutral"
           variant="ghost"
           size="sm"
-          :aria-label="`${account.archivedAt ? 'Restore' : 'Archive'} ${account.name}`"
+          :aria-label="
+            t(account.archivedAt ? 'categoryAdmin.restoreNamed' : 'categoryAdmin.archiveNamed', {
+              name: account.name,
+            })
+          "
           @click="toggle(account)"
         />
       </li>
@@ -71,7 +78,7 @@ async function toggle(account: Account) {
       v-if="!data.accounts.length"
       compact
       icon="i-lucide-wallet"
-      title="No accounts yet"
+      :title="t('account.none')"
     />
     <LazyAccountForm v-if="open" v-model:open="open" :account="editing" />
   </Panel>

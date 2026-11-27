@@ -4,6 +4,8 @@ import type {
   CategoryInput,
   ContributionInput,
   GoalInput,
+  MutedNotificationsInput,
+  NotificationReadInput,
   OnboardingInput,
   PreferencesInput,
   ProfileInput,
@@ -57,7 +59,10 @@ export interface FinanceRepository {
   deleteRecurring(id: string): Promise<void>
   processRecurring(today: ISODate): Promise<number>
 
-  saveRate(input: RateInput): Promise<void>
+  setNotificationsRead(input: NotificationReadInput): Promise<void>
+  setMutedNotifications(input: MutedNotificationsInput): Promise<void>
+
+  saveRate(input: RateInput, id?: string): Promise<void>
   deleteRate(id: string): Promise<void>
   updateProfile(input: ProfileInput): Promise<void>
   updatePreferences(input: PreferencesInput): Promise<void>

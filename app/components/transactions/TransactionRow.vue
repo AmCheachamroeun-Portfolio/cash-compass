@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryLabel } from '#shared/finance/categories'
 import type { Account, Category, Transaction } from '#shared/types/domain'
 
 const props = defineProps<{
@@ -13,10 +14,13 @@ const props = defineProps<{
 const account = computed(() => props.accounts.get(props.transaction.accountId))
 const target = computed(() => props.accounts.get(props.transaction.toAccountId ?? ''))
 const category = computed(() => props.categories.get(props.transaction.categoryId ?? ''))
+const { t } = useLanguage()
 const detail = computed(() =>
   [
     props.meta,
-    target.value ? `${account.value?.name} → ${target.value.name}` : category.value?.name,
+    target.value
+      ? `${account.value?.name} → ${target.value.name}`
+      : category.value && categoryLabel(category.value, t),
     target.value ? undefined : account.value?.name,
   ]
     .filter(Boolean)
@@ -34,13 +38,13 @@ const detail = computed(() =>
           v-if="transaction.receiptPath"
           name="i-lucide-paperclip"
           class="size-3.5 shrink-0 text-muted"
-          aria-label="Has receipt"
+          :aria-label="t('tx.hasReceipt')"
         />
         <UIcon
           v-if="transaction.recurringId"
           name="i-lucide-repeat"
           class="size-3.5 shrink-0 text-muted"
-          aria-label="Recurring"
+          :aria-label="t('tx.recurring')"
         />
       </p>
       <p class="truncate text-xs text-muted">{{ detail }}</p>

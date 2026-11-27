@@ -6,6 +6,9 @@ import {
   FREQUENCIES,
   ICON_KEYS,
   MAX_IMPORT_ROWS,
+  MAX_NOTIFICATION_KEYS,
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_KEY_PATTERN,
 } from '../finance/constants'
 import { isISODate } from '../finance/dates'
 import type { AccountType } from '../types/domain'
@@ -120,7 +123,7 @@ export const contributionSchema = z.object({
   kind: z.enum(['contribution', 'withdrawal']),
   amount: amountSchema,
   date: dateSchema,
-  note: z.string().trim().max(200).default(''),
+  note: z.string().trim().max(200, 'Keep the note under 200 characters').default(''),
 })
 
 export const recurringSchema = z
@@ -131,7 +134,12 @@ export const recurringSchema = z
     accountId: z.uuid('Choose an account'),
     categoryId: z.uuid('Choose a category'),
     frequency: z.enum(FREQUENCIES),
-    interval: z.coerce.number().int().min(1, 'At least 1').max(52, 'At most 52').default(1),
+    interval: z.coerce
+      .number({ error: 'Use a whole number' })
+      .int('Use a whole number')
+      .min(1, 'At least 1')
+      .max(52, 'At most 52')
+      .default(1),
     startDate: dateSchema,
     endDate: optional(dateSchema),
     status: z.enum(['active', 'paused']).default('active'),
@@ -151,8 +159,21 @@ export const rateSchema = z
       (v) => /[1-9]/.test(String(v)),
       'Rate must be greater than zero',
     ),
+    effectiveDate: optional(dateSchema),
   })
   .refine((v) => v.base !== v.quote, { path: ['quote'], message: 'Choose two currencies' })
+
+const noticeKey = z.string().regex(NOTIFICATION_KEY_PATTERN, 'Unknown notification')
+export const notificationReadSchema = z.object({
+  keys: z.array(noticeKey).min(1).max(MAX_NOTIFICATION_KEYS),
+  read: z.boolean(),
+})
+export const mutedNotificationsSchema = z.object({
+  muted: z
+    .array(z.enum(NOTIFICATION_CATEGORIES))
+    .max(NOTIFICATION_CATEGORIES.length)
+    .transform((list) => [...new Set(list)]),
+})
 
 export const profileSchema = z.object({ displayName: name('your name') })
 
@@ -202,7 +223,7 @@ export const statusSchema = z.object({
 })
 export const deleteAccountSchema = z.object({
   confirmation: z.literal('DELETE', { error: 'Type DELETE to confirm' }),
-  password: z.string().min(1, 'Enter your password').max(200),
+  password: z.string().min(1, 'Enter your password').max(200, 'Use at most 200 characters'),
 })
 
 const email = z.email('Enter a valid email address')
@@ -233,5 +254,7 @@ export type ContributionInput = z.output<typeof contributionSchema>
 export type RecurringInput = z.output<typeof recurringSchema>
 export type RateInput = z.output<typeof rateSchema>
 export type ProfileInput = z.output<typeof profileSchema>
+export type NotificationReadInput = z.output<typeof notificationReadSchema>
+export type MutedNotificationsInput = z.output<typeof mutedNotificationsSchema>
 export type PreferencesInput = z.output<typeof preferencesSchema>
 export type OnboardingInput = z.output<typeof onboardingSchema>

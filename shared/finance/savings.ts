@@ -77,7 +77,9 @@ export function netAllocated(
   const goalCurrency = new Map(goals.map((g) => [g.id, g.currency]))
   for (const item of contributions) {
     const source = goalCurrency.get(item.goalId)
-    if (source && inRange(item.date, range)) tally.add(signedContribution(item), source)
+    if (source && inRange(item.date, range)) {
+      tally.add(signedContribution(item), source, item.date)
+    }
   }
   return { total: tally.value, missing: tally.missing }
 }

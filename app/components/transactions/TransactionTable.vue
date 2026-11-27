@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryLabel } from '#shared/finance/categories'
 import type { Transaction, TransactionQuery } from '#shared/types/domain'
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ defineEmits<{ sort: [column: TransactionQuery['sort']] }>()
 const { accountsById, categoriesById, date } = useWorkspace()
 const { menu } = useTransactionActions()
 const editor = useTransactionEditor()
+const { t } = useLanguage()
 
 const ariaSort = (column: string) =>
   props.sort === column ? (props.direction === 'asc' ? 'ascending' : 'descending') : 'none'
@@ -21,7 +23,11 @@ const sortIcon = (column: string) =>
     : props.direction === 'asc'
       ? 'i-lucide-arrow-up'
       : 'i-lucide-arrow-down'
-const category = (t: Transaction) => categoriesById.value.get(t.categoryId ?? '')
+const category = (item: Transaction) => categoriesById.value.get(item.categoryId ?? '')
+const categoryName = (item: Transaction) => {
+  const found = category(item)
+  return found ? categoryLabel(found, t) : t('type.transfer')
+}
 const accountName = (id: string | null) => accountsById.value.get(id ?? '')?.name
 </script>
 
@@ -42,7 +48,7 @@ const accountName = (id: string | null) => accountsById.value.get(id ?? '')?.nam
             icon="i-lucide-ellipsis-vertical"
             color="neutral"
             variant="ghost"
-            :aria-label="`Actions for ${item.description}`"
+            :aria-label="t('tx.actionsFor', { name: item.description })"
           />
         </UDropdownMenu>
       </TransactionRow>
@@ -59,22 +65,24 @@ const accountName = (id: string | null) => accountsById.value.get(id ?? '')?.nam
               class="flex cursor-pointer items-center gap-1 rounded hover:text-highlighted"
               @click="$emit('sort', 'date')"
             >
-              Date <UIcon :name="sortIcon('date')" class="size-3.5" />
+              {{ t('tx.date') }} <UIcon :name="sortIcon('date')" class="size-3.5" />
             </button>
           </th>
-          <th scope="col" class="px-3 font-medium">Description</th>
-          <th scope="col" class="px-3 font-medium max-lg:hidden">Category</th>
-          <th scope="col" class="px-3 font-medium">Account</th>
+          <th scope="col" class="px-3 font-medium">{{ t('tx.description') }}</th>
+          <th scope="col" class="px-3 font-medium max-lg:hidden">{{ t('tx.category') }}</th>
+          <th scope="col" class="px-3 font-medium">{{ t('tx.account') }}</th>
           <th scope="col" class="px-3 text-right font-medium" :aria-sort="ariaSort('amount')">
             <button
               type="button"
               class="ml-auto flex cursor-pointer items-center gap-1 rounded hover:text-highlighted"
               @click="$emit('sort', 'amount')"
             >
-              Amount <UIcon :name="sortIcon('amount')" class="size-3.5" />
+              {{ t('tx.amount') }} <UIcon :name="sortIcon('amount')" class="size-3.5" />
             </button>
           </th>
-          <th scope="col" class="w-14"><span class="sr-only">Actions</span></th>
+          <th scope="col" class="w-14">
+            <span class="sr-only">{{ t('tx.actions') }}</span>
+          </th>
         </tr>
       </thead>
       <tbody class="divide-y divide-muted">
@@ -101,18 +109,18 @@ const accountName = (id: string | null) => accountsById.value.get(id ?? '')?.nam
                 v-if="item.receiptPath"
                 name="i-lucide-paperclip"
                 class="size-3.5 shrink-0 text-muted"
-                aria-label="Has receipt"
+                :aria-label="t('tx.hasReceipt')"
               />
               <UIcon
                 v-if="item.recurringId"
                 name="i-lucide-repeat"
                 class="size-3.5 shrink-0 text-muted"
-                aria-label="Recurring"
+                :aria-label="t('tx.recurring')"
               />
             </div>
           </td>
           <td class="px-3 whitespace-nowrap text-toned max-lg:hidden">
-            {{ category(item)?.name ?? 'Transfer' }}
+            {{ categoryName(item) }}
           </td>
           <td class="px-3 text-toned">
             {{ accountName(item.accountId) }}
@@ -132,7 +140,7 @@ const accountName = (id: string | null) => accountsById.value.get(id ?? '')?.nam
                 icon="i-lucide-ellipsis"
                 color="neutral"
                 variant="ghost"
-                :aria-label="`Actions for ${item.description}`"
+                :aria-label="t('tx.actionsFor', { name: item.description })"
               />
             </UDropdownMenu>
           </td>

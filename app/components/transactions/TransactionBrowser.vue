@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
 import { exportTransactionsCsv } from '#shared/finance/csv'
+import { categoryLabel } from '#shared/finance/categories'
 import { todayISO } from '#shared/finance/dates'
 import { transactionQuerySchema } from '#shared/schemas'
 import type { Page, Transaction, TransactionQuery } from '#shared/types/domain'
@@ -8,6 +9,7 @@ import type { Page, Transaction, TransactionQuery } from '#shared/types/domain'
 /** Search, filters, table and pagination. `accountId` pins it to one account. */
 const props = defineProps<{ accountId?: string }>()
 const { store, data } = useWorkspace()
+const { t } = useLanguage()
 const editor = useTransactionEditor()
 const { pending: exporting, run } = useAction()
 const route = useRoute()
@@ -117,28 +119,28 @@ const exportCsv = () =>
       exportTransactionsCsv(rows, data.value.accounts, data.value.categories),
       'text/csv',
     )
-  }, 'Export ready')
+  }, t('tx.exportReady'))
 
-const typeItems = [
-  { value: ALL, label: 'All types' },
-  { value: 'income', label: 'Income' },
-  { value: 'expense', label: 'Expenses' },
-  { value: 'transfer', label: 'Transfers' },
-]
+const typeItems = computed(() => [
+  { value: ALL, label: t('tx.allTypes') },
+  { value: 'income', label: t('tx.incomeFilter') },
+  { value: 'expense', label: t('tx.expenses') },
+  { value: 'transfer', label: t('tx.transfers') },
+])
 const accountItems = computed(() => [
-  { value: ALL, label: 'All accounts' },
+  { value: ALL, label: t('tx.allAccounts') },
   ...data.value.accounts.map((a) => ({ value: a.id, label: a.name })),
 ])
 const categoryItems = computed(() => [
-  { value: ALL, label: 'All categories' },
-  ...data.value.categories.map((c) => ({ value: c.id, label: c.name })),
+  { value: ALL, label: t('tx.allCategories') },
+  ...data.value.categories.map((c) => ({ value: c.id, label: categoryLabel(c, t) })),
 ])
-const sortItems = [
-  { value: 'date:desc', label: 'Newest first' },
-  { value: 'date:asc', label: 'Oldest first' },
-  { value: 'amount:desc', label: 'Largest amount' },
-  { value: 'amount:asc', label: 'Smallest amount' },
-]
+const sortItems = computed(() => [
+  { value: 'date:desc', label: t('tx.newest') },
+  { value: 'date:asc', label: t('tx.oldest') },
+  { value: 'amount:desc', label: t('tx.largest') },
+  { value: 'amount:asc', label: t('tx.smallest') },
+])
 const sortValue = computed({
   get: () => `${sort.value}:${direction.value}`,
   set: (value: string) => {
@@ -155,8 +157,8 @@ const sortValue = computed({
       <UInput
         v-model="search"
         icon="i-lucide-search"
-        placeholder="Search description or notes"
-        aria-label="Search transactions"
+        :placeholder="t('tx.search')"
+        :aria-label="t('tx.searchLabel')"
         class="w-full sm:w-64"
         :maxlength="100"
       />
@@ -164,7 +166,7 @@ const sortValue = computed({
         v-model="filters.type"
         :items="typeItems"
         color="neutral"
-        aria-label="Type"
+        :aria-label="t('tx.typeFilter')"
         class="w-32 max-sm:flex-1"
       />
       <UButton
@@ -174,15 +176,18 @@ const sortValue = computed({
         :aria-expanded="showFilters"
         @click="showFilters = !showFilters"
       >
-        Filters<span v-if="activeCount" class="figure text-primary">{{ activeCount }}</span>
+        {{ t('tx.filters')
+        }}<span v-if="activeCount" class="figure text-primary">{{ activeCount }}</span>
       </UButton>
-      <UButton v-if="filtering" color="neutral" variant="ghost" @click="clear">Clear</UButton>
+      <UButton v-if="filtering" color="neutral" variant="ghost" @click="clear">{{
+        t('tx.clear')
+      }}</UButton>
       <div class="ms-auto flex items-center gap-2 max-sm:w-full">
         <USelect
           v-model="sortValue"
           :items="sortItems"
           color="neutral"
-          aria-label="Sort by"
+          :aria-label="t('tx.sortBy')"
           class="w-40 max-sm:flex-1 md:hidden"
         />
         <UButton
@@ -190,51 +195,51 @@ const sortValue = computed({
           icon="i-lucide-upload"
           color="neutral"
           variant="outline"
-          aria-label="Import CSV"
+          :aria-label="t('tx.importCsv')"
           @click="importing = true"
         >
-          <span class="max-sm:hidden">Import</span>
+          <span class="max-sm:hidden">{{ t('tx.import') }}</span>
         </UButton>
         <UButton
           icon="i-lucide-download"
           color="neutral"
           variant="outline"
-          aria-label="Export CSV"
+          :aria-label="t('tx.exportCsv')"
           :loading="exporting"
           @click="exportCsv"
         >
-          <span class="max-sm:hidden">Export</span>
+          <span class="max-sm:hidden">{{ t('tx.export') }}</span>
         </UButton>
       </div>
     </div>
 
     <div v-if="showFilters" class="panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-      <UFormField v-if="!accountId" label="Account">
+      <UFormField v-if="!accountId" :label="t('tx.account')">
         <USelect v-model="filters.account" :items="accountItems" />
       </UFormField>
-      <UFormField label="Category">
+      <UFormField :label="t('tx.category')">
         <USelect v-model="filters.category" :items="categoryItems" />
       </UFormField>
-      <UFormField label="Amount" help="Compared in each account's own currency">
+      <UFormField :label="t('tx.amount')" :help="t('tx.amountHelp')">
         <div class="flex items-center gap-2">
           <UInput
             v-model="filters.min"
             inputmode="decimal"
-            placeholder="Min"
-            aria-label="Minimum amount"
+            :placeholder="t('tx.min')"
+            :aria-label="t('tx.minLabel')"
           />
           <UInput
             v-model="filters.max"
             inputmode="decimal"
-            placeholder="Max"
-            aria-label="Maximum amount"
+            :placeholder="t('tx.max')"
+            :aria-label="t('tx.maxLabel')"
           />
         </div>
       </UFormField>
-      <UFormField label="From">
+      <UFormField :label="t('tx.from')">
         <UInput v-model="filters.from" type="date" />
       </UFormField>
-      <UFormField label="To">
+      <UFormField :label="t('tx.to')">
         <UInput v-model="filters.to" type="date" />
       </UFormField>
     </div>
@@ -245,20 +250,22 @@ const sortValue = computed({
       <EmptyState
         v-else-if="!result.items.length && filtering"
         icon="i-lucide-search-x"
-        title="No matching transactions"
-        description="Try a different search or remove some filters."
+        :title="t('tx.noMatch')"
+        :description="t('tx.noMatchHint')"
       >
-        <UButton color="neutral" variant="outline" @click="clear">Clear filters</UButton>
+        <UButton color="neutral" variant="outline" @click="clear">{{
+          t('tx.clearFilters')
+        }}</UButton>
       </EmptyState>
       <EmptyState
         v-else-if="!result.items.length"
         icon="i-lucide-receipt"
-        title="No transactions yet"
-        description="Record income, spending or a transfer to start your history."
+        :title="t('tx.none')"
+        :description="t('tx.noneHint')"
       >
-        <UButton icon="i-lucide-plus" @click="editor.create({ accountId })"
-          >Add transaction</UButton
-        >
+        <UButton icon="i-lucide-plus" @click="editor.create({ accountId })">{{
+          t('tx.add')
+        }}</UButton>
       </EmptyState>
       <template v-else>
         <TransactionTable
@@ -272,10 +279,13 @@ const sortValue = computed({
           class="flex flex-wrap items-center justify-between gap-3 border-t border-default px-4 py-3"
         >
           <p class="figure text-[13px] text-muted" aria-live="polite">
-            {{ (result.page - 1) * result.pageSize + 1 }}–{{
-              (result.page - 1) * result.pageSize + result.items.length
+            {{
+              t('tx.range', {
+                from: (result.page - 1) * result.pageSize + 1,
+                to: (result.page - 1) * result.pageSize + result.items.length,
+                total: result.total,
+              })
             }}
-            of {{ result.total }}
           </p>
           <UPagination
             v-if="result.total > result.pageSize"

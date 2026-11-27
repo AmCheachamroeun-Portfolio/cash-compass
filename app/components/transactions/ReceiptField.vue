@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useLanguage()
 const path = defineModel<string | null>({ required: true })
 const emit = defineEmits<{ uploaded: [path: string]; busy: [value: boolean] }>()
 const input = useTemplateRef<HTMLInputElement>('input')
@@ -20,7 +21,7 @@ async function pick(event: Event) {
 
 <template>
   <div>
-    <p class="mb-1.5 text-[13px] font-medium text-toned">Receipt</p>
+    <p class="mb-1.5 text-[13px] font-medium text-toned">{{ t('receipt.label') }}</p>
     <input
       ref="input"
       type="file"
@@ -35,16 +36,21 @@ async function pick(event: Event) {
       class="flex items-center gap-2 rounded-md border border-default px-3 py-2 text-sm"
     >
       <UIcon name="i-lucide-paperclip" class="size-4 text-muted" />
-      <span class="flex-1">Receipt attached</span>
-      <UButton color="neutral" variant="ghost" size="xs" :loading="pending" @click="input?.click()"
-        >Replace</UButton
+      <span class="flex-1">{{ t('receipt.attached') }}</span>
+      <UButton
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        :loading="pending"
+        @click="input?.click()"
+        >{{ t('receipt.replace') }}</UButton
       >
       <UButton
         color="neutral"
         variant="ghost"
         size="xs"
         icon="i-lucide-x"
-        aria-label="Remove receipt"
+        :aria-label="t('receipt.remove')"
         @click="path = null"
       />
     </div>
@@ -56,8 +62,8 @@ async function pick(event: Event) {
       :loading="pending"
       @click="input?.click()"
     >
-      Attach receipt
+      {{ t('receipt.attach') }}
     </UButton>
-    <p class="mt-1.5 text-xs text-muted">Optional. JPEG, PNG, WebP or PDF.</p>
+    <p class="mt-1.5 text-xs text-muted">{{ t('receipt.hint') }}</p>
   </div>
 </template>

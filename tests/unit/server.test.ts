@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sniffFileType } from '../../server/utils/files'
-import { createRateLimiter } from '../../server/utils/rate-limit'
+import { createRateLimiter, userRateRule } from '../../server/utils/rate-limit'
 import { isSupabaseConfigured } from '#shared/config'
 
 describe('upload type detection', () => {
@@ -27,6 +27,13 @@ describe('rate limiter', () => {
     expect(limit('a', 2, 20)).toMatchObject({ allowed: false, retryAfter: 1 })
     expect(limit('b', 2, 20).allowed).toBe(true)
     expect(limit('a', 2, 1001).allowed).toBe(true)
+  })
+
+  it('limits password checks far more tightly than ordinary requests', () => {
+    expect(userRateRule('DELETE', '/api/me')).toMatchObject({ limit: 5, windowMs: 900_000 })
+    expect(userRateRule('GET', '/api/workspace').name).toBe('read')
+    expect(userRateRule('POST', '/api/transactions').name).toBe('write')
+    expect(userRateRule('POST', '/api/transactions/import').limit).toBeLessThan(20)
   })
 })
 

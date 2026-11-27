@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { Tally } from '#shared/finance/currency'
-import { formatMonth, monthOf, todayISO } from '#shared/finance/dates'
+import { monthOf, todayISO } from '#shared/finance/dates'
 import { netWorth } from '#shared/finance/ledger'
-import { compareMoney, formatMoney } from '#shared/finance/money'
+import { compareMoney } from '#shared/finance/money'
 import { goalProgress, type GoalProgress } from '#shared/finance/savings'
 import type { Contribution, SavingsGoal } from '#shared/types/domain'
 
-definePageMeta({ layout: 'app', title: 'Savings Goals' })
-useHead({ title: 'Savings Goals' })
+definePageMeta({ layout: 'app', title: 'nav.goals' })
+const { t } = useLanguage()
+useHead({ title: () => t('nav.goals') })
 
-const { store, data, currency, money } = useWorkspace()
+const { store, data, currency, money, monthName } = useWorkspace()
 const confirm = useConfirm()
 const { run } = useAction()
 
@@ -22,10 +23,12 @@ const totals = computed(() => {
   const saved = new Tally(currency.value, data.value.rates)
   const target = new Tally(currency.value, data.value.rates)
   const remaining = new Tally(currency.value, data.value.rates)
+  // Goals are valued at what they are worth today.
+  const today = todayISO()
   for (const g of goals.value) {
-    saved.add(g.saved, g.goal.currency)
-    target.add(g.goal.targetAmount, g.goal.currency)
-    remaining.add(g.remaining, g.goal.currency)
+    saved.add(g.saved, g.goal.currency, today)
+    target.add(g.goal.targetAmount, g.goal.currency, today)
+    remaining.add(g.remaining, g.goal.currency, today)
   }
   return {
     saved: saved.value,
@@ -50,19 +53,20 @@ function edit(goal: SavingsGoal | null) {
 
 async function remove(goal: SavingsGoal) {
   const yes = await confirm.ask({
-    title: `Delete “${goal.name}”?`,
-    description:
-      'The goal and its contribution history are removed. Account balances are not affected.',
-    confirmLabel: 'Delete goal',
+    title: t('goals.deleteTitle', { name: goal.name }),
+    description: t('goals.deleteDescription'),
+    confirmLabel: t('goals.deleteConfirm'),
     destructive: true,
   })
-  if (yes) await run(() => store.mutate((repo) => repo.deleteGoal(goal.id)), 'Goal deleted')
+  if (yes) {
+    await run(() => store.mutate((repo) => repo.deleteGoal(goal.id)), t('goals.deleted'))
+  }
 }
 
 const menu = (goal: SavingsGoal) => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => edit(goal) },
+  { label: t('ui.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(goal) },
   {
-    label: 'Delete',
+    label: t('ui.delete'),
     icon: 'i-lucide-trash-2',
     color: 'error' as const,
     onSelect: () => remove(goal),
@@ -73,12 +77,9 @@ const menu = (goal: SavingsGoal) => [
 <template>
   <div class="space-y-4">
     <PageToolbar>
-      <p class="max-w-xl text-sm text-muted">
-        Goals earmark money you already hold. Adding to a goal never moves money or counts as an
-        expense.
-      </p>
+      <p class="max-w-xl text-sm text-muted">{{ t('goals.intro') }}</p>
       <template #actions>
-        <UButton icon="i-lucide-plus" @click="edit(null)">New goal</UButton>
+        <UButton icon="i-lucide-plus" @click="edit(null)">{{ t('goals.new') }}</UButton>
       </template>
     </PageToolbar>
     <MissingRates :currencies="totals.missing" :target="currency" />
@@ -86,12 +87,12 @@ const menu = (goal: SavingsGoal) => [
       v-if="goals.length"
       :items="[
         {
-          label: 'Set aside',
+          label: t('goals.setAside'),
           value: money(totals.saved),
-          hint: `Of ${money(assets)} in your asset accounts`,
+          hint: t('goals.ofAssets', { amount: money(assets) }),
         },
-        { label: 'Combined target', value: money(totals.target) },
-        { label: 'Still to save', value: money(totals.remaining) },
+        { label: t('goals.combined'), value: money(totals.target) },
+        { label: t('goals.stillToSave'), value: money(totals.remaining) },
       ]"
     />
     <p
@@ -100,19 +101,19 @@ const menu = (goal: SavingsGoal) => [
       class="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/8 px-3.5 py-2.5 text-[13px]"
     >
       <UIcon name="i-lucide-triangle-alert" class="size-4 text-caution" />
-      You have set aside more than your accounts currently hold.
+      {{ t('goals.overAllocated') }}
     </p>
 
     <div v-if="!goals.length" class="panel">
       <EmptyState
         icon="i-lucide-target"
-        title="No savings goals yet"
-        description="Name something you are saving for and track how close you are."
+        :title="t('goals.none')"
+        :description="t('goals.noneHint')"
       >
-        <UButton @click="edit(null)">New goal</UButton>
+        <UButton @click="edit(null)">{{ t('goals.new') }}</UButton>
       </EmptyState>
     </div>
-    <ul v-else class="grid gap-4 md:grid-cols-2">
+    <ul v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <li v-for="item in goals" :key="item.goal.id" class="panel flex flex-col p-5">
         <div class="flex items-start gap-3">
           <IconTile :icon="item.goal.icon" :color="item.goal.color" size="lg" />
@@ -124,12 +125,12 @@ const menu = (goal: SavingsGoal) => [
                 item.completed ? 'text-positive' : item.overdue ? 'text-caution' : 'text-muted'
               "
             >
-              <template v-if="item.completed">Complete</template>
-              <template v-else-if="item.overdue">Target date has passed</template>
-              <template v-else-if="item.goal.targetDate"
-                >By {{ formatMonth(monthOf(item.goal.targetDate)) }}</template
-              >
-              <template v-else>No target date</template>
+              <template v-if="item.completed">{{ t('goals.complete') }}</template>
+              <template v-else-if="item.overdue">{{ t('goals.passed') }}</template>
+              <template v-else-if="item.goal.targetDate">{{
+                t('goals.by', { month: monthName(monthOf(item.goal.targetDate)) })
+              }}</template>
+              <template v-else>{{ t('goals.noDate') }}</template>
             </p>
           </div>
           <UDropdownMenu :items="menu(item.goal)" :content="{ align: 'end' }">
@@ -137,32 +138,36 @@ const menu = (goal: SavingsGoal) => [
               icon="i-lucide-ellipsis"
               color="neutral"
               variant="ghost"
-              :aria-label="`Actions for ${item.goal.name}`"
+              :aria-label="t('tx.actionsFor', { name: item.goal.name })"
             />
           </UDropdownMenu>
         </div>
         <p class="display-figure mt-5 text-3xl font-semibold text-highlighted">
-          {{ formatMoney(item.saved, item.goal.currency) }}
-          <span class="text-sm font-normal tracking-normal text-muted"
-            >of {{ formatMoney(item.goal.targetAmount, item.goal.currency) }}</span
-          >
+          {{ money(item.saved, item.goal.currency) }}
+          <span class="text-sm font-normal tracking-normal text-muted">{{
+            t('goals.of', { amount: money(item.goal.targetAmount, item.goal.currency) })
+          }}</span>
         </p>
-        <Meter :ratio="item.ratio" :label="`${item.goal.name} progress`" class="mt-3" />
+        <Meter
+          :ratio="item.ratio"
+          :label="t('goals.progress', { name: item.goal.name })"
+          class="mt-3"
+        />
         <div class="figure mt-2 flex justify-between gap-3 text-xs text-muted">
           <span
             >{{ Math.floor(item.ratio * 100) }}% ·
-            {{ formatMoney(item.remaining, item.goal.currency) }} to go</span
+            {{ t('goals.toGo', { amount: money(item.remaining, item.goal.currency) }) }}</span
           >
-          <span v-if="item.monthlyNeeded"
-            >{{ formatMoney(item.monthlyNeeded, item.goal.currency) }} a month</span
-          >
+          <span v-if="item.monthlyNeeded">{{
+            t('goals.perMonth', { amount: money(item.monthlyNeeded, item.goal.currency) })
+          }}</span>
         </div>
         <div class="mt-5 flex flex-wrap gap-2">
           <UButton
             size="sm"
             icon="i-lucide-plus"
             @click="moving = { goal: item, kind: 'contribution' }"
-            >Add money</UButton
+            >{{ t('goals.addMoney') }}</UButton
           >
           <UButton
             size="sm"
@@ -171,7 +176,7 @@ const menu = (goal: SavingsGoal) => [
             icon="i-lucide-minus"
             :disabled="compareMoney(item.saved, '0') <= 0"
             @click="moving = { goal: item, kind: 'withdrawal' }"
-            >Withdraw</UButton
+            >{{ t('goals.withdraw') }}</UButton
           >
           <UButton
             size="sm"
@@ -180,7 +185,7 @@ const menu = (goal: SavingsGoal) => [
             icon="i-lucide-history"
             class="ms-auto"
             @click="historyId = item.goal.id"
-            >History</UButton
+            >{{ t('goals.history') }}</UButton
           >
         </div>
       </li>

@@ -1,5 +1,7 @@
-import type { DateRange, ISODate, Workspace, Transaction } from '../types/domain'
+import { intlTag, type Language, type Translate } from '../i18n'
+import type { CurrencyCode, DateRange, ISODate, Workspace, Transaction } from '../types/domain'
 import { budgetProgress } from './budgets'
+import { categoryLabel } from './categories'
 import { Tally } from './currency'
 import { daysBetween, monthOf, previousRange, formatMonth } from './dates'
 import { categoryTotals, periodTotals } from './ledger'
@@ -23,12 +25,16 @@ export function buildInsights(
   transactions: Transaction[],
   range: DateRange,
   today: ISODate,
+  { t, language }: { t: Translate; language: Language },
 ): Insight[] {
   const { accounts, categories, preferences, rates } = workspace
   const reporting = { currency: preferences.currency, rates }
-  const money = (value: string) => formatMoney(value, reporting.currency)
-  const categoryName = (id: string | null) =>
-    categories.find((c) => c.id === id)?.name ?? 'Uncategorised'
+  const money = (value: string, currency: CurrencyCode = reporting.currency) =>
+    formatMoney(value, currency, { locale: intlTag(language) })
+  const categoryName = (id: string | null) => {
+    const category = categories.find((c) => c.id === id)
+    return category ? categoryLabel(category, t) : t('term.uncategorised')
+  }
   const insights: Insight[] = []
 
   const current = periodTotals(transactions, accounts, range, reporting)
@@ -40,8 +46,13 @@ export function buildInsights(
       id: 'spending-change',
       tone: change > 0 ? 'caution' : 'positive',
       icon: change > 0 ? 'i-lucide-trending-up' : 'i-lucide-trending-down',
-      title: `Spending is ${change > 0 ? 'up' : 'down'} ${percent(change)}`,
-      detail: `${money(current.expense)} compared with ${money(prior.expense)} in the previous comparable period.`,
+      title: t(change > 0 ? 'insight.spendingUp' : 'insight.spendingDown', {
+        percent: percent(change),
+      }),
+      detail: t('insight.compared', {
+        current: money(current.expense),
+        previous: money(prior.expense),
+      }),
     })
   }
 
@@ -55,16 +66,16 @@ export function buildInsights(
   if (worst) {
     const label = worst.budget.categoryId
       ? categoryName(worst.budget.categoryId)
-      : 'Overall spending'
+      : t('insight.overallSpending')
     insights.push({
       id: 'budget',
       tone: 'caution',
       icon: 'i-lucide-gauge',
-      title: `${label} is at ${percent(worst.ratio)} of budget`,
-      detail:
-        worst.status === 'exceeded'
-          ? `Over the ${formatMonth(month, 'MMMM')} limit by ${formatMoney(worst.remaining.replace('-', ''), worst.budget.currency)}.`
-          : `${formatMoney(worst.remaining, worst.budget.currency)} left for ${formatMonth(month, 'MMMM')}.`,
+      title: t('insight.ofBudget', { name: label, percent: percent(worst.ratio) }),
+      detail: t(worst.status === 'exceeded' ? 'insight.over' : 'insight.left', {
+        month: formatMonth(month, 'MMMM', language),
+        amount: money(worst.remaining.replace('-', ''), worst.budget.currency),
+      }),
     })
   }
 
@@ -74,8 +85,8 @@ export function buildInsights(
       id: 'top-category',
       tone: 'neutral',
       icon: 'i-lucide-chart-pie',
-      title: `${categoryName(top.categoryId)} leads your spending`,
-      detail: `${money(top.total)}, or ${percent(top.share)} of expenses in this period.`,
+      title: t('insight.leads', { name: categoryName(top.categoryId) }),
+      detail: t('insight.leadsDetail', { amount: money(top.total), percent: percent(top.share) }),
     })
   }
 
@@ -86,11 +97,11 @@ export function buildInsights(
       tone: kept ? (current.savingsRate >= 0.2 ? 'positive' : 'neutral') : 'caution',
       icon: kept ? 'i-lucide-piggy-bank' : 'i-lucide-circle-alert',
       title: kept
-        ? `You kept ${percent(current.savingsRate)} of income`
-        : 'Expenses are higher than income',
-      detail: kept
-        ? `${money(current.net)} more came in than went out.`
-        : `The shortfall for this period is ${money(current.net.replace('-', ''))}.`,
+        ? t('insight.kept', { percent: percent(current.savingsRate) })
+        : t('insight.shortfall'),
+      detail: t(kept ? 'insight.keptDetail' : 'insight.shortfallDetail', {
+        amount: money(current.net.replace('-', '')),
+      }),
     })
   }
 
@@ -101,14 +112,14 @@ export function buildInsights(
     const tally = new Tally(reporting.currency, rates)
     for (const { rule } of soon) {
       const account = accounts.find((a) => a.id === rule.accountId)
-      if (account) tally.add(rule.amount, account.currency)
+      if (account) tally.add(rule.amount, account.currency, today)
     }
     insights.push({
       id: 'upcoming',
       tone: 'neutral',
       icon: 'i-lucide-calendar-clock',
-      title: `${soon.length} payment${soon.length > 1 ? 's' : ''} due this week`,
-      detail: `${money(tally.value)} scheduled over the next 7 days.`,
+      title: t('insight.dueWeek', { count: soon.length }),
+      detail: t('insight.dueDetail', { amount: money(tally.value) }),
     })
   }
 
@@ -121,8 +132,13 @@ export function buildInsights(
       id: 'goal-pace',
       tone: 'neutral',
       icon: 'i-lucide-target',
-      title: `${goal.goal.name}: ${formatMoney(goal.monthlyNeeded!, goal.goal.currency)} a month`,
-      detail: `That pace reaches the target by ${formatMonth(monthOf(goal.goal.targetDate!))}.`,
+      title: t('insight.pace', {
+        name: goal.goal.name,
+        amount: money(goal.monthlyNeeded!, goal.goal.currency),
+      }),
+      detail: t('insight.paceDetail', {
+        month: formatMonth(monthOf(goal.goal.targetDate!), 'MMMM yyyy', language),
+      }),
     })
   }
 

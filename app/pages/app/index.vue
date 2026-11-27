@@ -3,7 +3,6 @@ import { startOfMonth, subMonths } from 'date-fns'
 import { budgetProgress } from '#shared/finance/budgets'
 import { mergeMissing } from '#shared/finance/currency'
 import {
-  formatMonth,
   inRange,
   monthOf,
   parseDate,
@@ -24,10 +23,12 @@ import { sortTransactions } from '#shared/finance/query'
 import { upcomingPayments } from '#shared/finance/recurring'
 import { goalProgress, netAllocated } from '#shared/finance/savings'
 
-definePageMeta({ layout: 'app', title: 'Overview' })
-useHead({ title: 'Overview' })
+definePageMeta({ layout: 'app', title: 'nav.overview' })
+const { t, language, locale } = useLanguage()
+useHead({ title: () => t('nav.overview') })
 
-const { store, data, currency, accountsById, categoriesById, money, date } = useWorkspace()
+const { store, data, currency, accountsById, categoriesById, money, date, monthName } =
+  useWorkspace()
 const { preset, custom, range } = usePeriod('overview')
 const editor = useTransactionEditor()
 const theme = useChartTheme()
@@ -38,10 +39,9 @@ const trendRange = computed(() => {
   const sixBack = toISODate(startOfMonth(subMonths(parseDate(to), 5)))
   return { from: range.value.from < sixBack ? range.value.from : sixBack, to }
 })
-watchEffect(() => {
-  const earliest = [previousRange(range.value).from, trendRange.value.from].sort()[0]!
-  store.ensureLedger(earliest)
-})
+const { error: historyError, retry: loadHistory } = useLedgerRange(
+  () => [previousRange(range.value).from, trendRange.value.from].sort()[0]!,
+)
 
 const ledger = computed(() => store.ledger)
 const worth = computed(() => netWorth(data.value.accounts, store.reporting))
@@ -90,7 +90,9 @@ const goals = computed(() =>
     .slice(0, 4),
 )
 const upcoming = computed(() => upcomingPayments(data.value.recurring, today, 30).slice(0, 6))
-const insights = computed(() => buildInsights(data.value, ledger.value, range.value, today))
+const insights = computed(() =>
+  buildInsights(data.value, ledger.value, range.value, today, { t, language: language.value }),
+)
 const missing = computed(() =>
   mergeMissing(
     worth.value.missing,
@@ -101,18 +103,33 @@ const missing = computed(() =>
 )
 
 const trendLabels = computed(() =>
-  trend.value.map((m) => formatMonth(m.month, trend.value.length > 12 ? 'MMM yy' : 'MMM')),
+  trend.value.map((m) => monthName(m.month, trend.value.length > 12 ? 'MMM yy' : 'MMM')),
 )
 const trendOption = computed(() =>
-  chartOption(theme.value, currency.value, trendLabels.value, [
-    { name: 'Income', color: theme.value.income, data: trend.value.map((m) => m.income) },
-    { name: 'Expenses', color: theme.value.expense, data: trend.value.map((m) => m.expense) },
-  ]),
+  chartOption(
+    theme.value,
+    currency.value,
+    trendLabels.value,
+    [
+      {
+        name: t('overview.income'),
+        color: theme.value.income,
+        data: trend.value.map((m) => m.income),
+      },
+      {
+        name: t('overview.expenses'),
+        color: theme.value.expense,
+        data: trend.value.map((m) => m.expense),
+      },
+    ],
+    { locale: locale.value },
+  ),
 )
 </script>
 
 <template>
   <div class="space-y-4">
+    <HistoryAlert :message="historyError" @retry="loadHistory" />
     <PageToolbar>
       <PeriodFilter v-model:preset="preset" v-model:custom="custom" />
       <template #actions>
@@ -124,14 +141,14 @@ const trendOption = computed(() =>
     <div v-if="!data.accounts.length" class="panel">
       <EmptyState
         icon="i-lucide-wallet"
-        title="Add your first account"
-        description="Balances and summaries start from an account."
+        :title="t('overview.firstAccount')"
+        :description="t('overview.firstAccountHint')"
       >
-        <UButton to="/app/accounts">Go to accounts</UButton>
+        <UButton to="/app/accounts">{{ t('tx.goToAccounts') }}</UButton>
       </EmptyState>
     </div>
     <template v-else>
-      <div class="panel grid xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div class="panel grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div class="min-w-0 p-5">
           <BalanceSummary
             :worth="worth"
@@ -140,18 +157,21 @@ const trendOption = computed(() =>
             :date-format="data.preferences.dateFormat"
           />
         </div>
-        <section aria-label="Period summary" class="border-default p-5 max-xl:border-t xl:border-s">
+        <section
+          :aria-label="t('overview.periodSummary')"
+          class="border-default p-5 max-xl:border-t xl:border-s"
+        >
           <dl class="grid gap-x-8 divide-muted text-sm sm:max-xl:grid-cols-2 xl:divide-y">
             <div class="flex items-baseline justify-between py-2.5 xl:first:pt-0">
-              <dt class="text-muted">Income</dt>
+              <dt class="text-muted">{{ t('overview.income') }}</dt>
               <dd class="figure font-semibold text-positive">{{ money(totals.income) }}</dd>
             </div>
             <div class="flex items-baseline justify-between py-2.5">
-              <dt class="text-muted">Expenses</dt>
+              <dt class="text-muted">{{ t('overview.expenses') }}</dt>
               <dd class="figure font-semibold text-highlighted">{{ money(totals.expense) }}</dd>
             </div>
             <div class="flex items-baseline justify-between py-2.5">
-              <dt class="text-muted">Net cash flow</dt>
+              <dt class="text-muted">{{ t('overview.netCashFlow') }}</dt>
               <dd
                 class="figure text-lg font-semibold"
                 :class="totals.net.startsWith('-') ? 'text-negative' : 'text-highlighted'"
@@ -160,33 +180,33 @@ const trendOption = computed(() =>
               </dd>
             </div>
             <div class="flex items-baseline justify-between py-2.5">
-              <dt class="text-muted">Savings rate</dt>
+              <dt class="text-muted">{{ t('overview.savingsRate') }}</dt>
               <dd class="figure font-semibold text-highlighted">
                 {{ totals.savingsRate === null ? '—' : `${Math.round(totals.savingsRate * 100)}%` }}
               </dd>
             </div>
             <div class="flex items-baseline justify-between gap-3 py-2.5">
               <dt class="text-muted">
-                Set aside for goals
-                <span class="block text-xs">Part of cash flow, not extra spending</span>
+                {{ t('overview.setAside') }}
+                <span class="block text-xs">{{ t('overview.setAsideHint') }}</span>
               </dt>
               <dd class="figure font-semibold text-highlighted">{{ money(allocated.total) }}</dd>
             </div>
-            <div class="py-2.5 xl:last:pb-0">
-              <div class="flex items-baseline justify-between">
-                <dt class="text-muted">{{ formatMonth(budgetMonth, 'MMMM') }} budget used</dt>
-                <dd class="figure font-semibold text-highlighted">
-                  {{ overall ? `${Math.round(overall.ratio * 100)}%` : '—' }}
-                </dd>
-              </div>
-              <dd class="mt-2">
+            <div class="grid grid-cols-[1fr_auto] items-baseline py-2.5 xl:last:pb-0">
+              <dt class="text-muted">
+                {{ t('overview.budgetUsed', { month: monthName(budgetMonth, 'MMMM') }) }}
+              </dt>
+              <dd class="figure font-semibold text-highlighted">
+                {{ overall ? `${Math.round(overall.ratio * 100)}%` : '—' }}
+              </dd>
+              <dd class="col-span-2 mt-2">
                 <Meter
                   v-if="overall"
                   :ratio="overall.ratio"
                   :tone="budgetView(overall.status).tone"
-                  label="Monthly budget used"
+                  :label="t('overview.budgetUsedLabel')"
                 />
-                <PanelLink v-else to="/app/budgets" label="Set a monthly budget" />
+                <PanelLink v-else to="/app/budgets" :label="t('overview.setBudget')" />
               </dd>
             </div>
           </dl>
@@ -195,35 +215,44 @@ const trendOption = computed(() =>
 
       <InsightList :insights="insights" />
 
-      <div class="grid gap-4 xl:grid-cols-5">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <Panel
-          title="Income and expenses"
-          :description="`Monthly, ${formatMonth(trend[0]?.month ?? budgetMonth, 'MMM yyyy')} to ${formatMonth(trend.at(-1)?.month ?? budgetMonth, 'MMM yyyy')}`"
+          :title="t('overview.incomeExpenses')"
+          :description="
+            t('overview.monthlyRange', {
+              from: monthName(trend[0]?.month ?? budgetMonth, 'MMM yyyy'),
+              to: monthName(trend.at(-1)?.month ?? budgetMonth, 'MMM yyyy'),
+            })
+          "
           class="xl:col-span-3"
         >
           <ChartFrame
             :option="trendOption"
-            label="Monthly income and expenses"
-            :head="['Month', 'Income', 'Expenses']"
-            :rows="trend.map((m) => [formatMonth(m.month), money(m.income), money(m.expense)])"
+            :label="t('overview.monthlyChart')"
+            :head="[t('overview.month'), t('overview.income'), t('overview.expenses')]"
+            :rows="trend.map((m) => [monthName(m.month), money(m.income), money(m.expense)])"
           />
         </Panel>
-        <Panel title="Spending by category" class="xl:col-span-2">
-          <template #actions><PanelLink to="/app/analytics" label="Analytics" /></template>
+        <Panel :title="t('overview.spendingByCategory')" class="xl:col-span-2">
+          <template #actions
+            ><PanelLink to="/app/analytics" :label="t('overview.analytics')"
+          /></template>
           <SpendingList :totals="spending" :categories="categoriesById" :currency="currency" />
         </Panel>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-3">
-        <Panel title="Recent transactions" flush class="xl:col-span-2">
-          <template #actions><PanelLink to="/app/transactions" label="View all" /></template>
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Panel :title="t('overview.recent')" flush class="xl:col-span-2">
+          <template #actions
+            ><PanelLink to="/app/transactions" :label="t('overview.viewAll')"
+          /></template>
           <EmptyState
             v-if="!recent.length"
             compact
             icon="i-lucide-receipt"
-            title="No transactions in this period"
+            :title="t('overview.noneInPeriod')"
           >
-            <UButton size="sm" @click="editor.create()">Add transaction</UButton>
+            <UButton size="sm" @click="editor.create()">{{ t('tx.add') }}</UButton>
           </EmptyState>
           <ul v-else class="divide-y divide-muted border-t border-muted">
             <li v-for="item in recent" :key="item.id">
@@ -237,20 +266,24 @@ const trendOption = computed(() =>
             </li>
           </ul>
         </Panel>
-        <Panel title="Upcoming payments" description="Next 30 days">
-          <template #actions><PanelLink to="/app/recurring" label="Manage" /></template>
+        <Panel :title="t('overview.upcoming')" :description="t('schedule.next30')">
+          <template #actions
+            ><PanelLink to="/app/recurring" :label="t('overview.manage')"
+          /></template>
           <UpcomingList :items="upcoming" />
         </Panel>
       </div>
 
-      <div class="grid gap-4 lg:grid-cols-2">
-        <Panel title="Budgets" :description="formatMonth(budgetMonth)">
-          <template #actions><PanelLink to="/app/budgets" label="All budgets" /></template>
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel :title="t('overview.budgets')" :description="monthName(budgetMonth)">
+          <template #actions
+            ><PanelLink to="/app/budgets" :label="t('overview.allBudgets')"
+          /></template>
           <EmptyState
             v-if="!pressing.length"
             compact
             icon="i-lucide-gauge"
-            title="No budgets for this month"
+            :title="t('overview.noBudgets')"
           />
           <div v-else class="space-y-4">
             <BudgetRow
@@ -262,9 +295,16 @@ const trendOption = computed(() =>
             />
           </div>
         </Panel>
-        <Panel title="Savings goals">
-          <template #actions><PanelLink to="/app/goals" label="All goals" /></template>
-          <EmptyState v-if="!goals.length" compact icon="i-lucide-target" title="No active goals" />
+        <Panel :title="t('overview.goals')">
+          <template #actions
+            ><PanelLink to="/app/goals" :label="t('overview.allGoals')"
+          /></template>
+          <EmptyState
+            v-if="!goals.length"
+            compact
+            icon="i-lucide-target"
+            :title="t('overview.noGoals')"
+          />
           <div v-else class="space-y-4">
             <GoalRow v-for="item in goals" :key="item.goal.id" :progress="item" />
           </div>

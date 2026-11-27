@@ -7,6 +7,7 @@ const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ goal: SavingsGoal | null }>()
 const { store, data, currency } = useWorkspace()
 const { pending, run } = useAction()
+const { t } = useLanguage()
 const form = reactive({
   name: props.goal?.name ?? '',
   targetAmount: props.goal?.targetAmount ?? '',
@@ -22,7 +23,7 @@ const currencies = CURRENCIES.map((c) => ({ value: c.code, label: c.code }))
 async function save(input: GoalInput) {
   const done = await run(
     () => store.mutate((repo) => repo.saveGoal(input, props.goal?.id)),
-    props.goal ? 'Goal updated' : 'Goal created',
+    t(props.goal ? 'goals.updated' : 'goals.created'),
   )
   if (done) open.value = false
 }
@@ -31,29 +32,34 @@ async function save(input: GoalInput) {
 <template>
   <FormDialog
     v-model:open="open"
-    :title="goal ? 'Edit goal' : 'New savings goal'"
+    :title="t(goal ? 'goals.edit' : 'goals.newTitle')"
     :schema="goalSchema"
     :state="form"
-    :submit-label="goal ? 'Save changes' : 'Create goal'"
+    :submit-label="t(goal ? 'ui.saveChanges' : 'goals.create')"
     :pending="pending"
     @submit="save"
   >
-    <UFormField label="Goal name" name="name">
-      <UInput v-model="form.name" :maxlength="60" placeholder="Emergency fund" autofocus />
+    <UFormField :label="t('goals.name')" name="name">
+      <UInput
+        v-model="form.name"
+        :maxlength="60"
+        :placeholder="t('goals.namePlaceholder')"
+        autofocus
+      />
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-[1fr_8rem]">
-      <UFormField label="Target amount" name="targetAmount">
+      <UFormField :label="t('goals.target')" name="targetAmount">
         <MoneyInput v-model="form.targetAmount" :currency="form.currency" />
       </UFormField>
-      <UFormField label="Currency" name="currency">
+      <UFormField :label="t('goals.currency')" name="currency">
         <USelect v-model="form.currency" :items="currencies" :disabled="locked" />
       </UFormField>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <UFormField label="Already saved" name="initialAmount" help="Saved before tracking here.">
+      <UFormField :label="t('goals.already')" name="initialAmount" :help="t('goals.alreadyHelp')">
         <MoneyInput v-model="form.initialAmount" :currency="form.currency" />
       </UFormField>
-      <UFormField label="Target date" name="targetDate" help="Optional">
+      <UFormField :label="t('goals.targetDate')" name="targetDate" :help="t('goals.optional')">
         <UInput v-model="form.targetDate" type="date" />
       </UFormField>
     </div>

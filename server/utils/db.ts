@@ -22,6 +22,16 @@ export function dbError(error: PostgrestError, messages: DbMessages = {}): Error
       return new DomainError('That record could not be found.', 404)
     case '42501':
       return new DomainError('You do not have access to that.', 403)
+    // A table, column or function this version needs is not in the database yet.
+    case '42703':
+    case '42P01':
+    case 'PGRST202':
+    case 'PGRST204':
+    case 'PGRST205':
+      return new DomainError(
+        'The database is missing the latest update. Apply the new migrations, then try again.',
+        503,
+      )
     default:
       return Object.assign(new Error('Database request failed'), { code: error.code })
   }

@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import Big from 'big.js'
 import { startOfMonth, subMonths } from 'date-fns'
-import { budgetProgress } from '#shared/finance/budgets'
 import { Tally, convert, mergeMissing } from '#shared/finance/currency'
 import {
   daysBetween,
-  formatDate,
-  formatMonth,
   inRange,
   monthOf,
   monthRange,
@@ -18,13 +15,17 @@ import {
   todayISO,
 } from '#shared/finance/dates'
 import { balanceHistory, categoryTotals, monthlySeries, periodTotals } from '#shared/finance/ledger'
-import { formatMoney, ratio, roundMoney, subtractMoney, sumMoney } from '#shared/finance/money'
+import { ratio, roundMoney, subtractMoney, sumMoney } from '#shared/finance/money'
 import { goalProgress, netAllocated, savedAmount } from '#shared/finance/savings'
 
-definePageMeta({ layout: 'app', title: 'Analytics' })
-useHead({ title: 'Analytics' })
+definePageMeta({ layout: 'app', title: 'nav.analytics' })
+const { t, locale } = useLanguage()
+useHead({ title: () => t('nav.analytics') })
 
-const { store, data, currency, accountsById, categoriesById, money, date } = useWorkspace()
+const { store, data, currency, accountsById, categoriesById, money, date, ...format } =
+  useWorkspace()
+const { monthName } = format
+const options = computed(() => ({ locale: locale.value }))
 const { preset, custom, range } = usePeriod('analytics', 'this-year')
 const theme = useChartTheme()
 const today = todayISO()
@@ -44,15 +45,14 @@ const trendRange = computed(() => {
   }
 })
 const compareMonth = computed(() => monthOf(elapsed.value.to))
-watchEffect(() => {
-  store.ensureLedger(
+const { error: historyError, retry: loadHistory } = useLedgerRange(
+  () =>
     [
       trendRange.value.from,
       `${shiftMonth(compareMonth.value, -1)}-01`,
       shiftDays(range.value.from, -1),
     ].sort()[0]!,
-  )
-})
+)
 
 const accounts = computed(() => data.value.accounts)
 const totals = computed(() =>
@@ -69,7 +69,7 @@ const months = computed(() =>
   monthlySeries(store.ledger, accounts.value, trendRange.value, store.reporting),
 )
 const monthLabels = computed(() =>
-  months.value.map((m) => formatMonth(m.month, months.value.length > 12 ? 'MMM yy' : 'MMM')),
+  months.value.map((m) => monthName(m.month, months.value.length > 12 ? 'MMM yy' : 'MMM')),
 )
 const history = computed(() =>
   balanceHistory(
@@ -81,23 +81,52 @@ const history = computed(() =>
 )
 
 const incomeExpense = computed(() =>
-  chartOption(theme.value, currency.value, monthLabels.value, [
-    { name: 'Income', color: theme.value.income, data: months.value.map((m) => m.income) },
-    { name: 'Expenses', color: theme.value.expense, data: months.value.map((m) => m.expense) },
-  ]),
+  chartOption(
+    theme.value,
+    currency.value,
+    monthLabels.value,
+    [
+      {
+        name: t('overview.income'),
+        color: theme.value.income,
+        data: months.value.map((m) => m.income),
+      },
+      {
+        name: t('overview.expenses'),
+        color: theme.value.expense,
+        data: months.value.map((m) => m.expense),
+      },
+    ],
+    options.value,
+  ),
 )
 const cumulative = computed(() =>
   months.value.map((_, i) => sumMoney(months.value.slice(0, i + 1).map((m) => m.net))),
 )
 const cashFlow = computed(() =>
-  chartOption(theme.value, currency.value, monthLabels.value, [
-    { name: 'Monthly net', color: theme.value.accent, data: months.value.map((m) => m.net) },
-    { name: 'Running total', color: theme.value.expense, data: cumulative.value, type: 'line' },
-  ]),
+  chartOption(
+    theme.value,
+    currency.value,
+    monthLabels.value,
+    [
+      {
+        name: t('analysis.monthlyNet'),
+        color: theme.value.accent,
+        data: months.value.map((m) => m.net),
+      },
+      {
+        name: t('analysis.running'),
+        color: theme.value.expense,
+        data: cumulative.value,
+        type: 'line',
+      },
+    ],
+    options.value,
+  ),
 )
 
 const categoryName = (id: string | null) =>
-  categoriesById.value.get(id ?? '')?.name ?? 'Uncategorised'
+  format.categoryName(categoriesById.value.get(id ?? '')) ?? t('term.uncategorised')
 const topCategories = computed(() =>
   categoryTotals(store.ledger, accounts.value, trendRange.value, store.reporting).slice(0, 5),
 )
@@ -114,7 +143,7 @@ const stacked = computed(() => {
       stack: 'spend',
     }
   })
-  const ids = new Set(topCategories.value.map((t) => t.categoryId))
+  const ids = new Set(topCategories.value.map((top) => top.categoryId))
   const rest = perMonth.map((list) =>
     sumMoney(list.filter((c) => !ids.has(c.categoryId)).map((c) => c.total)),
   )
@@ -122,7 +151,7 @@ const stacked = computed(() => {
     ? [
         ...named,
         {
-          name: 'Everything else',
+          name: t('analysis.everythingElse'),
           color: theme.value.dark ? '#4a534d' : '#cdcfc9',
           data: rest,
           stack: 'spend',
@@ -131,7 +160,7 @@ const stacked = computed(() => {
     : named
 })
 const trendOption = computed(() =>
-  chartOption(theme.value, currency.value, monthLabels.value, stacked.value),
+  chartOption(theme.value, currency.value, monthLabels.value, stacked.value, options.value),
 )
 
 const historyOption = computed(() =>
@@ -139,22 +168,18 @@ const historyOption = computed(() =>
     theme.value,
     currency.value,
     history.value.map((p) =>
-      formatDate(
-        p.date,
-        data.value.preferences.dateFormat,
-        daysBetween(elapsed.value.from, elapsed.value.to) > 300 ? 'pattern' : 'short',
-      ),
+      date(p.date, daysBetween(elapsed.value.from, elapsed.value.to) > 300 ? 'pattern' : 'short'),
     ),
     [
       {
-        name: 'Net balance',
+        name: t('overview.netBalance'),
         color: theme.value.accent,
         data: history.value.map((p) => p.balance),
         type: 'line',
         area: true,
       },
     ],
-    { zeroBased: false },
+    { zeroBased: false, ...options.value },
   ),
 )
 
@@ -181,43 +206,67 @@ const comparison = computed(() => {
 })
 
 const largest = computed(() => {
-  const value = (amount: string, accountId: string) =>
-    convert(amount, accountsById.value.get(accountId)!.currency, currency.value, data.value.rates)
+  // Compared at the rate in force on each date.
   return store.ledger
-    .filter(
-      (t) => t.type === 'expense' && inRange(t.date, range.value) && value(t.amount, t.accountId),
-    )
-    .sort(
-      (a, b) =>
-        value(b.amount, b.accountId)!.cmp(value(a.amount, a.accountId)!) ||
-        b.date.localeCompare(a.date),
-    )
+    .filter((item) => item.type === 'expense' && inRange(item.date, range.value))
+    .map((item) => ({
+      item,
+      value: convert(
+        item.amount,
+        accountsById.value.get(item.accountId)!.currency,
+        currency.value,
+        data.value.rates,
+        item.date,
+      ),
+    }))
+    .filter((entry) => entry.value !== null)
+    .sort((a, b) => b.value!.cmp(a.value!) || b.item.date.localeCompare(a.item.date))
     .slice(0, 6)
+    .map((entry) => entry.item)
 })
 
 const budgetRows = computed(() =>
   months.value.map((m) => {
     const budget = data.value.budgets.find((b) => b.month === m.month && !b.categoryId)
     if (!budget) return { month: m.month, budget: null, spent: m.expense }
-    const progress = budgetProgress(budget, store.ledger, accounts.value, data.value.rates)
-    const to = (v: string) => {
-      const converted = convert(v, budget.currency, currency.value, data.value.rates)
-      return converted ? roundMoney(converted, currency.value) : null
+    // A budget in another currency is valued at the month's closing rate; spending
+    // keeps the rate of each transaction date.
+    const end = monthRange(m.month).to
+    const limit = convert(
+      budget.amount,
+      budget.currency,
+      currency.value,
+      data.value.rates,
+      end > today ? today : end,
+    )
+    return {
+      month: m.month,
+      budget: limit ? roundMoney(limit, currency.value) : null,
+      spent: m.expense,
     }
-    return { month: m.month, budget: to(budget.amount), spent: to(progress.spent) ?? m.expense }
   }),
 )
 const budgetOption = computed(() =>
-  chartOption(theme.value, currency.value, monthLabels.value, [
-    { name: 'Spent', color: theme.value.accent, data: budgetRows.value.map((r) => r.spent) },
-    {
-      name: 'Budget',
-      color: theme.value.expense,
-      data: budgetRows.value.map((r) => r.budget ?? 'NaN'),
-      type: 'line',
-      dashed: true,
-    },
-  ]),
+  chartOption(
+    theme.value,
+    currency.value,
+    monthLabels.value,
+    [
+      {
+        name: t('analysis.spent'),
+        color: theme.value.accent,
+        data: budgetRows.value.map((r) => r.spent),
+      },
+      {
+        name: t('analysis.budget'),
+        color: theme.value.expense,
+        data: budgetRows.value.map((r) => r.budget ?? 'NaN'),
+        type: 'line',
+        dashed: true,
+      },
+    ],
+    options.value,
+  ),
 )
 
 const savings = computed(() =>
@@ -232,15 +281,28 @@ const savings = computed(() =>
           data.value.contributions.filter((c) => c.date <= end),
         ),
         goal.currency,
+        end > today ? today : end,
       )
     }
     return tally.value
   }),
 )
 const savingsOption = computed(() =>
-  chartOption(theme.value, currency.value, monthLabels.value, [
-    { name: 'Set aside', color: theme.value.accent, data: savings.value, type: 'line', area: true },
-  ]),
+  chartOption(
+    theme.value,
+    currency.value,
+    monthLabels.value,
+    [
+      {
+        name: t('analysis.setAside'),
+        color: theme.value.accent,
+        data: savings.value,
+        type: 'line',
+        area: true,
+      },
+    ],
+    options.value,
+  ),
 )
 const goals = computed(() =>
   data.value.goals.map((g) => goalProgress(g, data.value.contributions, today)),
@@ -253,6 +315,7 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
 
 <template>
   <div class="space-y-4">
+    <HistoryAlert :message="historyError" @retry="loadHistory" />
     <PageToolbar>
       <PeriodFilter v-model:preset="preset" v-model:custom="custom" />
       <template #actions>
@@ -262,56 +325,54 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
     <MissingRates :currencies="missing" :target="currency" />
     <StatStrip
       :items="[
-        { label: 'Income', value: money(totals.income) },
-        { label: 'Expenses', value: money(totals.expense) },
+        { label: t('overview.income'), value: money(totals.income) },
+        { label: t('overview.expenses'), value: money(totals.expense) },
         {
-          label: 'Net cash flow',
+          label: t('overview.netCashFlow'),
           value: money(totals.net, currency, { signed: true }),
           tone: totals.net.startsWith('-') ? 'negative' : 'positive',
         },
         {
-          label: 'Average spend per month',
+          label: t('analysis.average'),
           value: money(roundMoney(new Big(totals.expense).div(monthCount || 1), currency)),
-          hint: `Over ${monthCount} month${monthCount === 1 ? '' : 's'}`,
+          hint: t('analysis.over', { count: monthCount }),
         },
-        { label: 'Set aside for goals', value: money(allocated.total) },
+        { label: t('overview.setAside'), value: money(allocated.total) },
       ]"
     />
 
-    <div class="grid gap-4 xl:grid-cols-2">
-      <Panel title="Income and expenses" description="By month">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Panel :title="t('overview.incomeExpenses')" :description="t('analysis.byMonth')">
         <ChartFrame
           :option="incomeExpense"
-          label="Monthly income and expenses"
-          :head="['Month', 'Income', 'Expenses']"
-          :rows="months.map((m) => [formatMonth(m.month), money(m.income), money(m.expense)])"
+          :label="t('overview.monthlyChart')"
+          :head="[t('overview.month'), t('overview.income'), t('overview.expenses')]"
+          :rows="months.map((m) => [monthName(m.month), money(m.income), money(m.expense)])"
         />
       </Panel>
-      <Panel title="Cash flow" description="Income minus expenses, with running total">
+      <Panel :title="t('analysis.cashFlow')" :description="t('analysis.cashFlowHint')">
         <ChartFrame
           :option="cashFlow"
-          label="Monthly net cash flow and running total"
-          :head="['Month', 'Net', 'Running total']"
-          :rows="months.map((m, i) => [formatMonth(m.month), money(m.net), money(cumulative[i]!)])"
+          :label="t('analysis.cashFlowChart')"
+          :head="[t('overview.month'), t('analysis.net'), t('analysis.running')]"
+          :rows="months.map((m, i) => [monthName(m.month), money(m.net), money(cumulative[i]!)])"
         />
       </Panel>
     </div>
 
-    <Panel title="Monthly spending trends" description="Largest categories, month by month">
+    <Panel :title="t('analysis.trends')" :description="t('analysis.trendsHint')">
       <ChartFrame
         :option="trendOption"
         :height="300"
         :empty="!stacked.length"
-        label="Monthly spending by category"
-        :head="['Month', ...stacked.map((s) => s.name)]"
-        :rows="
-          months.map((m, i) => [formatMonth(m.month), ...stacked.map((s) => money(s.data[i]!))])
-        "
+        :label="t('analysis.trendsChart')"
+        :head="[t('overview.month'), ...stacked.map((s) => s.name)]"
+        :rows="months.map((m, i) => [monthName(m.month), ...stacked.map((s) => money(s.data[i]!))])"
       />
     </Panel>
 
-    <div class="grid items-start gap-4 xl:grid-cols-2">
-      <Panel title="Highest spending categories" description="Selected period">
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <Panel :title="t('analysis.highest')" :description="t('analysis.selected')">
         <SpendingList
           :totals="spending"
           :categories="categoriesById"
@@ -320,18 +381,18 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
         />
       </Panel>
       <div class="space-y-4">
-        <Panel title="Income sources" description="Selected period">
+        <Panel :title="t('analysis.sources')" :description="t('analysis.selected')">
           <SpendingList
             v-if="earning.length"
             :totals="earning"
             :categories="categoriesById"
             :currency="currency"
           />
-          <EmptyState v-else compact icon="i-lucide-banknote" title="No income in this period" />
+          <EmptyState v-else compact icon="i-lucide-banknote" :title="t('analysis.noIncome')" />
         </Panel>
-        <Panel title="Largest expenses" flush>
+        <Panel :title="t('analysis.largest')" flush>
           <p v-if="!largest.length" class="px-5 pb-5 text-[13px] text-muted">
-            No expenses in this period.
+            {{ t('analysis.noExpenses') }}
           </p>
           <ul v-else class="divide-y divide-muted border-t border-muted">
             <li v-for="item in largest" :key="item.id">
@@ -349,25 +410,34 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
     </div>
 
     <Panel
-      title="Month over month"
-      :description="`${formatMonth(comparison.month)} compared with ${formatMonth(comparison.previous)}${comparison.partial ? ', same days' : ''}`"
+      :title="t('analysis.monthOverMonth')"
+      :description="
+        t(comparison.partial ? 'analysis.comparedSameDays' : 'analysis.compared', {
+          month: monthName(comparison.month),
+          previous: monthName(comparison.previous),
+        })
+      "
       flush
     >
       <p v-if="!comparison.rows.length" class="px-5 pb-5 text-[13px] text-muted">
-        No spending in either month.
+        {{ t('analysis.neither') }}
       </p>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead class="text-xs text-muted">
             <tr class="border-b border-default">
-              <th scope="col" class="px-4 py-2 sm:px-5 text-left font-medium">Category</th>
-              <th scope="col" class="px-2 sm:px-3 text-right font-medium">
-                {{ formatMonth(comparison.month, 'MMM') }}
+              <th scope="col" class="px-4 py-2 sm:px-5 text-left font-medium">
+                {{ t('analysis.category') }}
               </th>
               <th scope="col" class="px-2 sm:px-3 text-right font-medium">
-                {{ formatMonth(comparison.previous, 'MMM') }}
+                {{ monthName(comparison.month, 'MMM') }}
               </th>
-              <th scope="col" class="px-4 text-right font-medium sm:px-5">Change</th>
+              <th scope="col" class="px-2 sm:px-3 text-right font-medium">
+                {{ monthName(comparison.previous, 'MMM') }}
+              </th>
+              <th scope="col" class="px-4 text-right font-medium sm:px-5">
+                {{ t('analysis.change') }}
+              </th>
             </tr>
           </thead>
           <tbody class="divide-y divide-muted">
@@ -387,10 +457,10 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
                       : 'text-caution'
                 "
               >
-                {{ formatMoney(row.delta, currency, { signed: true }) }}
+                {{ money(row.delta, currency, { signed: true }) }}
                 <span class="block text-xs text-muted sm:inline-block sm:w-14">{{
                   row.change === null
-                    ? 'New'
+                    ? t('analysis.new')
                     : `${row.change > 0 ? '+' : ''}${Math.round(row.change * 100)}%`
                 }}</span>
               </td>
@@ -400,43 +470,40 @@ const missing = computed(() => mergeMissing(totals.value.missing, allocated.valu
       </div>
     </Panel>
 
-    <Panel
-      title="Account balance history"
-      description="Net of all active accounts, at today's exchange rates"
-    >
+    <Panel :title="t('analysis.balanceHistory')" :description="t('analysis.balanceHistoryHint')">
       <ChartFrame
         :option="historyOption"
         :empty="history.length < 2"
-        label="Net balance history"
-        :head="['Date', 'Balance']"
+        :label="t('analysis.balanceChart')"
+        :head="[t('analysis.date'), t('analysis.balance')]"
         :rows="history.map((p) => [date(p.date), money(p.balance)])"
       />
     </Panel>
 
-    <div class="grid items-start gap-4 xl:grid-cols-2">
-      <Panel title="Budget performance" description="Spending against the overall budget">
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <Panel :title="t('analysis.performance')" :description="t('analysis.performanceHint')">
         <ChartFrame
           :option="budgetOption"
           :empty="budgetRows.every((r) => !r.budget)"
-          label="Spending and overall budget by month"
-          :head="['Month', 'Spent', 'Budget']"
+          :label="t('analysis.performanceChart')"
+          :head="[t('overview.month'), t('analysis.spent'), t('analysis.budget')]"
           :rows="
             budgetRows.map((r) => [
-              formatMonth(r.month),
+              monthName(r.month),
               money(r.spent),
-              r.budget ? money(r.budget) : 'No budget',
+              r.budget ? money(r.budget) : t('analysis.noBudget'),
             ])
           "
         />
       </Panel>
-      <Panel title="Savings progress" description="Total set aside in goals at each month end">
+      <Panel :title="t('analysis.savings')" :description="t('analysis.savingsHint')">
         <ChartFrame
           :option="savingsOption"
           :height="180"
           :empty="!data.goals.length"
-          label="Total savings by month"
-          :head="['Month', 'Saved']"
-          :rows="months.map((m, i) => [formatMonth(m.month), money(savings[i]!)])"
+          :label="t('analysis.savingsChart')"
+          :head="[t('overview.month'), t('analysis.saved')]"
+          :rows="months.map((m, i) => [monthName(m.month), money(savings[i]!)])"
         />
         <div v-if="goals.length" class="mt-5 space-y-4 border-t border-muted pt-4">
           <GoalRow v-for="item in goals" :key="item.goal.id" :progress="item" />

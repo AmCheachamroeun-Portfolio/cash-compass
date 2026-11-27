@@ -65,7 +65,9 @@ export function createApiRepository(): FinanceRepository {
       (await request<{ created: number }>('/api/recurring/process', 'POST', { body: { today } }))
         .created,
 
-    saveRate: (input) => send('/api/rates', 'PUT', input),
+    setNotificationsRead: (input) => send('/api/notifications/read', 'PUT', input),
+    setMutedNotifications: (input) => send('/api/notifications/muted', 'PUT', input),
+    saveRate: (input, id) => send(id ? `/api/rates/${id}` : '/api/rates', 'PUT', input),
     deleteRate: (id) => send(`/api/rates/${id}`, 'DELETE'),
     updateProfile: (input) => send('/api/profile', 'PUT', input),
     updatePreferences: (input) => send('/api/preferences', 'PUT', input),

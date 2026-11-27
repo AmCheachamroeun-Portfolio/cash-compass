@@ -4,6 +4,8 @@ import type {
   CategoryInput,
   ContributionInput,
   GoalInput,
+  MutedNotificationsInput,
+  NotificationReadInput,
   PreferencesInput,
   ProfileInput,
   RateInput,
@@ -17,6 +19,7 @@ import type {
   Contribution,
   ExchangeRate,
   ISODate,
+  NotificationSettings,
   Preferences,
   Profile,
   RecurringRule,
@@ -24,6 +27,8 @@ import type {
   Transaction,
   Workspace,
 } from '../types/domain'
+import { pairKey } from '../finance/currency'
+import { todayISO } from '../finance/dates'
 import { DomainError } from '../finance/errors'
 import { withBalances } from '../finance/ledger'
 import { dueOccurrences, nextDateOnResume, nextDateOnSave } from '../finance/recurring'
@@ -44,6 +49,7 @@ export interface DemoState {
   contributions: Contribution[]
   recurring: RecurringRule[]
   rates: ExchangeRate[]
+  notifications: NotificationSettings
 }
 
 const newId = (): string => crypto.randomUUID()
@@ -65,6 +71,15 @@ function upsert<T extends { id: string }>(items: T[], item: T): T {
 
 const remove = <T extends { id: string }>(items: T[], id: string): T[] =>
   items.filter((item) => item.id !== id)
+
+/** Fills in anything added since a browser's saved copy of the demo was created. */
+export function upgradeDemoState(saved: DemoState): DemoState {
+  return {
+    ...saved,
+    rates: saved.rates.map((rate) => ({ ...rate, effectiveDate: rate.effectiveDate ?? null })),
+    notifications: saved.notifications ?? { read: [], muted: [] },
+  }
+}
 
 export function toWorkspace(state: DemoState): Workspace {
   const { transactions, accounts, version: _version, ...rest } = state
@@ -256,10 +271,16 @@ const lastRecorded = (state: DemoState, ruleId: string): ISODate | null =>
     .sort()
     .at(-1) ?? null
 
-export function saveRecurring(state: DemoState, input: RecurringInput, id?: string) {
+export function saveRecurring(
+  state: DemoState,
+  input: RecurringInput,
+  id?: string,
+  today: ISODate = todayISO(),
+) {
   checkRecurring(input, state.accounts, state.categories)
   const existing = id ? find(state.recurring, id, 'schedule') : null
-  const nextDate = nextDateOnSave(input, existing, existing && lastRecorded(state, existing.id))
+  const recorded = existing && lastRecorded(state, existing.id)
+  const nextDate = nextDateOnSave(input, existing, recorded, today)
   return upsert(state.recurring, { ...input, id: existing?.id ?? newId(), nextDate })
 }
 
@@ -323,14 +344,40 @@ export function processRecurring(state: DemoState, today: ISODate): number {
 
 // Rates, profile, preferences
 
-export function saveRate(state: DemoState, input: RateInput): ExchangeRate {
-  const pair = (r: { base: string; quote: string }) => [r.base, r.quote].sort().join()
-  const existing = state.rates.find((r) => pair(r) === pair(input))
-  return upsert(state.rates, { ...input, id: existing?.id ?? newId() })
+/**
+ * A pair has at most one rate per start date. Without an id, saving the same pair and
+ * date again replaces it; other dates are kept, so earlier results do not change.
+ */
+export function saveRate(state: DemoState, input: RateInput, id?: string): ExchangeRate {
+  if (id) find(state.rates, id, 'rate')
+  const clash = state.rates.find(
+    (r) => r.id !== id && pairKey(r) === pairKey(input) && r.effectiveDate === input.effectiveDate,
+  )
+  if (id && clash) {
+    throw new DomainError('A rate for this pair already starts on that date.', 409)
+  }
+  return upsert(state.rates, { ...input, id: id ?? clash?.id ?? newId() })
 }
 
 export function deleteRate(state: DemoState, id: string): void {
+  find(state.rates, id, 'rate')
   state.rates = remove(state.rates, id)
+}
+
+export function setNotificationsRead(
+  state: DemoState,
+  { keys, read }: NotificationReadInput,
+): void {
+  const current = new Set(state.notifications.read)
+  for (const key of keys) {
+    if (read) current.add(key)
+    else current.delete(key)
+  }
+  state.notifications.read = [...current]
+}
+
+export function setMutedNotifications(state: DemoState, { muted }: MutedNotificationsInput): void {
+  state.notifications.muted = [...muted]
 }
 
 export function updateProfile(state: DemoState, input: ProfileInput): void {

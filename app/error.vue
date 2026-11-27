@@ -3,7 +3,10 @@ import type { NuxtError } from '#app'
 
 const props = defineProps<{ error: NuxtError }>()
 const notFound = computed(() => props.error.status === 404)
-useHead({ title: () => (notFound.value ? 'Page not found' : 'Something went wrong') })
+const { t, language } = useLanguage()
+// This page replaces app.vue, so it sets the document language itself.
+useHead({ htmlAttrs: { lang: language } })
+useHead({ title: () => t(notFound.value ? 'errorPage.notFound' : 'errorPage.failed') })
 </script>
 
 <template>
@@ -13,16 +16,14 @@ useHead({ title: () => (notFound.value ? 'Page not found' : 'Something went wron
         <AppLogo class="mx-auto h-7" />
         <p class="figure mt-10 text-sm text-muted">{{ error.status }}</p>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight text-highlighted">
-          {{ notFound ? 'This page is off the map' : 'Something went wrong' }}
+          {{ t(notFound ? 'errorPage.offMap' : 'errorPage.failed') }}
         </h1>
         <p class="mt-2 text-sm text-muted">
-          {{
-            notFound
-              ? 'The address may be mistyped, or the page has moved.'
-              : 'Try again in a moment.'
-          }}
+          {{ t(notFound ? 'errorPage.mistyped' : 'errorPage.tryLater') }}
         </p>
-        <UButton class="mt-6" @click="clearError({ redirect: '/' })">Back to start</UButton>
+        <UButton class="mt-6" @click="clearError({ redirect: '/' })">{{
+          t('errorPage.back')
+        }}</UButton>
       </div>
     </main>
   </UApp>

@@ -6,17 +6,23 @@ import type { ApiContext } from '../utils/api'
 import { affected, unwrap } from '../utils/db'
 import { removeAllReceipts } from './receipts'
 
-export async function saveRate({ db }: ApiContext, input: RateInput) {
-  const { base, quote } = input
-  const existing = await unwrap(
-    db
-      .from('exchange_rates')
-      .select('id')
-      .or(`and(base.eq.${base},quote.eq.${quote}),and(base.eq.${quote},quote.eq.${base})`),
-  )
+/** One rate per pair and start date: earlier dated rates are never overwritten by a new date. */
+export async function saveRate({ db }: ApiContext, input: RateInput, id?: string) {
+  const { base, quote, rate, effectiveDate } = input
+  const row = { base, quote, rate, effective_date: effectiveDate }
+  const messages = { duplicate: 'A rate for this pair already starts on that date.' }
   const table = db.from('exchange_rates')
-  if (existing[0]) await affected(table.update(input).eq('id', existing[0].id).select('id'))
-  else await unwrap(table.insert(input), { duplicate: 'A rate for this pair already exists.' })
+  if (id) return affected(table.update(row).eq('id', id).select('id'), messages)
+
+  const pair = db
+    .from('exchange_rates')
+    .select('id')
+    .or(`and(base.eq.${base},quote.eq.${quote}),and(base.eq.${quote},quote.eq.${base})`)
+  const [existing] = await unwrap(
+    effectiveDate ? pair.eq('effective_date', effectiveDate) : pair.is('effective_date', null),
+  )
+  if (existing) await affected(table.update(row).eq('id', existing.id).select('id'), messages)
+  else await unwrap(table.insert(row), messages)
 }
 
 export const deleteRate = ({ db }: ApiContext, id: string) =>

@@ -10,7 +10,9 @@ const id = useId()
         <h2 :id="id" class="text-sm font-semibold text-highlighted">{{ title }}</h2>
         <p v-if="description" class="mt-0.5 text-[13px] text-muted">{{ description }}</p>
       </div>
-      <slot name="actions" />
+      <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+        <slot name="actions" />
+      </div>
     </header>
     <div class="min-w-0 flex-1" :class="flush ? '' : ['px-5 pb-5', title ? '' : 'pt-5']">
       <slot />

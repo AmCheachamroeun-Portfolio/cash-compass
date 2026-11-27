@@ -6,6 +6,8 @@ export interface EditorState {
   source: Transaction | null
   type: TransactionType
   accountId?: string
+  /** The date a new entry starts with. */
+  date?: string
 }
 
 /** Opens the single transaction form from anywhere in the app. */
@@ -19,13 +21,14 @@ export function useTransactionEditor() {
 
   return {
     state,
-    create(options: { type?: TransactionType; accountId?: string } = {}) {
+    create(options: { type?: TransactionType; accountId?: string; date?: string } = {}) {
       state.value = {
         open: true,
         mode: 'create',
         source: null,
         type: options.type ?? 'expense',
         accountId: options.accountId,
+        date: options.date,
       }
     },
     edit(source: Transaction) {

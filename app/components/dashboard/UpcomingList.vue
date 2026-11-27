@@ -4,21 +4,17 @@ import type { UpcomingPayment } from '#shared/finance/recurring'
 
 defineProps<{ items: UpcomingPayment[] }>()
 const { accountsById, categoriesById, money, date } = useWorkspace()
+const { t } = useLanguage()
 const when = (value: string) => {
   const days = daysBetween(todayISO(), value)
-  if (days < 0) return 'Due'
-  if (days === 0) return 'Today'
-  return days === 1 ? 'Tomorrow' : `In ${days} days`
+  if (days < 0) return t('due.now')
+  if (days === 0) return t('date.today')
+  return days === 1 ? t('due.tomorrow') : t('due.inDays', { count: days })
 }
 </script>
 
 <template>
-  <EmptyState
-    v-if="!items.length"
-    compact
-    icon="i-lucide-calendar-check"
-    title="Nothing scheduled soon"
-  />
+  <EmptyState v-if="!items.length" compact icon="i-lucide-calendar-check" :title="t('due.none')" />
   <ul v-else class="divide-y divide-muted">
     <li
       v-for="item in items"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ThemePreference } from '#shared/types/domain'
 
+const { t } = useLanguage()
 const mode = useColorMode()
 const store = useFinanceStore()
 
@@ -15,14 +16,14 @@ async function choose(theme: ThemePreference) {
     // The theme still applies on this device.
   }
 }
-const options: { value: ThemePreference; label: string; icon: string }[] = [
-  { value: 'light', label: 'Light', icon: 'i-lucide-sun' },
-  { value: 'dark', label: 'Dark', icon: 'i-lucide-moon' },
-  { value: 'system', label: 'System', icon: 'i-lucide-monitor' },
+const options: { value: ThemePreference; icon: string }[] = [
+  { value: 'light', icon: 'i-lucide-sun' },
+  { value: 'dark', icon: 'i-lucide-moon' },
+  { value: 'system', icon: 'i-lucide-monitor' },
 ]
 const items = computed(() =>
   options.map((option) => ({
-    label: option.label,
+    label: t(`ui.${option.value}`),
     icon: option.icon,
     type: 'checkbox' as const,
     checked: mode.preference === option.value,
@@ -38,7 +39,7 @@ const items = computed(() =>
         :icon="mode.value === 'dark' ? 'i-lucide-moon' : 'i-lucide-sun'"
         color="neutral"
         variant="ghost"
-        aria-label="Change theme"
+        :aria-label="t('ui.theme')"
       />
     </UDropdownMenu>
     <template #fallback><span class="block size-8" /></template>

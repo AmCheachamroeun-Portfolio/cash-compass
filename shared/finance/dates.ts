@@ -11,7 +11,11 @@ import {
   startOfMonth,
   startOfYear,
   subMonths,
+  type Locale,
 } from 'date-fns'
+import { enUS } from 'date-fns/locale/en-US'
+import { km } from 'date-fns/locale/km'
+import type { Language } from '../i18n'
 import type { DateFormat, DateRange, ISODate } from '../types/domain'
 import { DATE_FORMATS } from './constants'
 
@@ -97,14 +101,24 @@ export function previousRange(range: DateRange, today: ISODate = todayISO()): Da
   return { from: shiftDays(range.from, -length), to: shiftDays(range.from, -1) }
 }
 
+const CALENDAR_LOCALES: Record<Language, Locale> = { en: enUS, km }
+
+/** Month and weekday names follow the language; the order follows the date preference. */
 export function formatDate(
   date: ISODate,
   preference: DateFormat = 'medium',
   variant: 'pattern' | 'short' = 'pattern',
+  language: Language = 'en',
 ): string {
   const entry = DATE_FORMATS.find((item) => item.value === preference) ?? DATE_FORMATS[0]
-  return format(parseDate(date), entry[variant])
+  return format(parseDate(date), entry[variant], { locale: CALENDAR_LOCALES[language] })
 }
 
-export const formatMonth = (month: string, pattern = 'MMMM yyyy'): string =>
-  format(parseDate(`${month}-01`), pattern)
+export const formatWeekday = (date: ISODate, long = false, language: Language = 'en'): string =>
+  format(parseDate(date), long ? 'EEEE' : 'EEE', { locale: CALENDAR_LOCALES[language] })
+
+export const formatMonth = (
+  month: string,
+  pattern = 'MMMM yyyy',
+  language: Language = 'en',
+): string => format(parseDate(`${month}-01`), pattern, { locale: CALENDAR_LOCALES[language] })

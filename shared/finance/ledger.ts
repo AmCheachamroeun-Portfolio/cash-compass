@@ -12,7 +12,7 @@ import type {
   Transaction,
 } from '../types/domain'
 import { ACCOUNT_TYPES } from './constants'
-import { Tally, convert } from './currency'
+import { Tally } from './currency'
 import {
   daysBetween,
   inRange,
@@ -21,8 +21,9 @@ import {
   parseDate,
   shiftDays,
   toISODate,
+  todayISO,
 } from './dates'
-import { ratio, roundMoney, subtractMoney, toMoney } from './money'
+import { ratio, subtractMoney, toMoney } from './money'
 
 export interface Reporting {
   currency: CurrencyCode
@@ -32,8 +33,14 @@ export interface Reporting {
 export const isLiability = (account: Pick<Account, 'type'>): boolean =>
   ACCOUNT_TYPES.find((type) => type.value === account.type)?.liability ?? false
 
+/** The parts of a transaction that move balances. */
+export type Movement = Pick<
+  Transaction,
+  'type' | 'accountId' | 'amount' | 'toAccountId' | 'toAmount'
+>
+
 /** How one transaction changes the balance of one account. */
-export function effectOn(transaction: Transaction, accountId: string): Big {
+export function effectOn(transaction: Movement, accountId: string): Big {
   let effect = new Big(0)
   if (transaction.accountId === accountId) {
     effect =
@@ -75,14 +82,27 @@ export interface NetWorth {
   missing: CurrencyCode[]
 }
 
-/** Archived accounts are excluded from current totals. */
-export function netWorth(accounts: AccountWithBalance[], { currency, rates }: Reporting): NetWorth {
+/** An archived account counts towards history up to the day it was archived. */
+export const isCountedOn = (account: Pick<Account, 'archivedAt'>, date: ISODate): boolean =>
+  !account.archivedAt || date < toISODate(new Date(account.archivedAt))
+
+/**
+ * What the accounts are worth at the rates that apply on `asOf`. Archived accounts are
+ * excluded. A credit card in credit counts as an asset rather than as a negative debt.
+ */
+export function netWorth(
+  accounts: AccountWithBalance[],
+  { currency, rates }: Reporting,
+  asOf: ISODate = todayISO(),
+): NetWorth {
   const assets = new Tally(currency, rates)
   const liabilities = new Tally(currency, rates)
   for (const account of accounts) {
-    if (account.archivedAt) continue
-    if (isLiability(account)) liabilities.add(new Big(account.balance).times(-1), account.currency)
-    else assets.add(account.balance, account.currency)
+    if (!isCountedOn(account, asOf)) continue
+    const balance = new Big(account.balance)
+    if (isLiability(account) && balance.lt(0)) {
+      liabilities.add(balance.times(-1), account.currency, asOf)
+    } else assets.add(balance, account.currency, asOf)
   }
   return {
     assets: assets.value,
@@ -120,7 +140,8 @@ export function periodTotals(
     const source = currencies.get(transaction.accountId)
     if (!source) continue
     count += 1
-    ;(transaction.type === 'income' ? income : expense).add(transaction.amount, source)
+    const side = transaction.type === 'income' ? income : expense
+    side.add(transaction.amount, source, transaction.date)
   }
   const net = subtractMoney(income.value, expense.value)
   return {
@@ -153,12 +174,12 @@ export function categoryTotals(
   for (const transaction of transactions) {
     if (transaction.type !== kind || !inRange(transaction.date, range)) continue
     const source = currencies.get(transaction.accountId)
-    if (!source || overall.add(transaction.amount, source) === null) continue
+    if (!source || overall.add(transaction.amount, source, transaction.date) === null) continue
     const group = groups.get(transaction.categoryId) ?? {
       tally: new Tally(reporting.currency, reporting.rates),
       count: 0,
     }
-    group.tally.add(transaction.amount, source)
+    group.tally.add(transaction.amount, source, transaction.date)
     group.count += 1
     groups.set(transaction.categoryId, group)
   }
@@ -196,6 +217,26 @@ export function monthlySeries(
   }))
 }
 
+/**
+ * Accounts with the balance each held at the end of `date`, found by undoing everything
+ * dated later. `transactions` must include everything dated after `date`.
+ */
+export function balancesOn(
+  accounts: AccountWithBalance[],
+  transactions: Transaction[],
+  date: ISODate,
+): AccountWithBalance[] {
+  const balances = new Map(accounts.map((a) => [a.id, new Big(a.balance)]))
+  for (const transaction of transactions) {
+    if (transaction.date <= date) continue
+    for (const id of touchedAccounts(transaction)) {
+      const current = balances.get(id)
+      if (current) balances.set(id, current.minus(effectOn(transaction, id)))
+    }
+  }
+  return accounts.map((a) => ({ ...a, balance: toMoney(balances.get(a.id)!) }))
+}
+
 /** Dates to sample between two days: daily, weekly or month-end depending on length. */
 export function samplePoints({ from, to }: DateRange): ISODate[] {
   if (from > to) return []
@@ -223,7 +264,8 @@ export interface BalancePoint {
 /**
  * Walks backwards from today's balances by undoing later transactions.
  * `transactions` must include everything dated after `range.from`.
- * Today's exchange rates are applied to the whole history.
+ * Each point uses the exchange rates that apply on its own date. A date for which a
+ * balance cannot be converted is left out rather than shown as a partial total.
  */
 export function balanceHistory(
   accounts: AccountWithBalance[],
@@ -231,8 +273,7 @@ export function balanceHistory(
   range: DateRange,
   { currency, rates }: Reporting,
 ): BalancePoint[] {
-  const included = accounts.filter((a) => !a.archivedAt && convert(0, a.currency, currency, rates))
-  const balances = new Map(included.map((a) => [a.id, new Big(a.balance)]))
+  const balances = new Map(accounts.map((a) => [a.id, new Big(a.balance)]))
   const newestFirst = [...transactions].sort((a, b) => b.date.localeCompare(a.date))
   const points: BalancePoint[] = []
   let cursor = 0
@@ -246,11 +287,15 @@ export function balanceHistory(
       }
       cursor += 1
     }
-    let total = new Big(0)
-    for (const account of included) {
-      total = total.plus(convert(balances.get(account.id)!, account.currency, currency, rates)!)
+    const total = new Tally(currency, rates)
+    for (const account of accounts) {
+      const balance = balances.get(account.id)!
+      // Nothing held needs no rate.
+      if (isCountedOn(account, date) && !balance.eq(0)) {
+        total.add(balance, account.currency, date)
+      }
     }
-    points.push({ date, balance: roundMoney(total, currency) })
+    if (!total.missing.length) points.push({ date, balance: total.value })
   }
   return points.reverse()
 }

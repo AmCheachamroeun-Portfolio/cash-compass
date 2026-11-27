@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CurrencyCode } from '#shared/types/domain'
 
+const { t } = useLanguage()
 const props = defineProps<{ currencies: CurrencyCode[]; target: CurrencyCode }>()
 const list = computed(() => [...new Set(props.currencies)].join(', '))
 </script>
@@ -13,8 +14,8 @@ const list = computed(() => [...new Set(props.currencies)].join(', '))
   >
     <UIcon name="i-lucide-triangle-alert" class="size-4 text-caution" />
     <p class="min-w-0 flex-1">
-      Totals leave out {{ list }} amounts because there is no exchange rate to {{ target }}.
+      {{ t('ui.missingRates', { list, target }) }}
     </p>
-    <PanelLink to="/app/settings?tab=currencies" label="Add rate" />
+    <PanelLink to="/app/settings?tab=currencies" :label="t('ui.addRate')" />
   </div>
 </template>

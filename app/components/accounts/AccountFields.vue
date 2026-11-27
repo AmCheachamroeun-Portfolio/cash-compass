@@ -10,17 +10,22 @@ const props = withDefaults(
   { prefix: '', showAppearance: true },
 )
 const owed = computed(() => isLiability(form.value))
-const types = ACCOUNT_TYPES.map((t) => ({
-  value: t.value,
-  label: t.label,
-  icon: `i-lucide-${t.icon}`,
-}))
-const currencies = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))
+const { t } = useLanguage()
+const types = computed(() =>
+  ACCOUNT_TYPES.map((type) => ({
+    value: type.value,
+    label: t(`accountType.${type.value}`),
+    icon: `i-lucide-${type.icon}`,
+  })),
+)
+const currencies = computed(() =>
+  CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currencyName.${c.code}`)}` })),
+)
 const field = (name: string) => props.prefix + name
 
 function setType(type: AccountDraft['type']) {
-  const before = ACCOUNT_TYPES.find((t) => t.value === form.value.type)
-  const after = ACCOUNT_TYPES.find((t) => t.value === type)!
+  const before = ACCOUNT_TYPES.find((item) => item.value === form.value.type)
+  const after = ACCOUNT_TYPES.find((item) => item.value === type)!
   // Keep a custom icon; follow the type otherwise.
   if (form.value.icon === before?.icon) form.value.icon = after.icon
   form.value.type = type
@@ -28,29 +33,30 @@ function setType(type: AccountDraft['type']) {
 </script>
 
 <template>
-  <UFormField label="Account name" :name="field('name')">
-    <UInput v-model="form.name" :maxlength="60" placeholder="Everyday account" autofocus />
+  <UFormField :label="t('account.name')" :name="field('name')">
+    <UInput
+      v-model="form.name"
+      :maxlength="60"
+      :placeholder="t('account.namePlaceholder')"
+      autofocus
+    />
   </UFormField>
   <div class="grid gap-4 sm:grid-cols-2">
-    <UFormField label="Type" :name="field('type')">
+    <UFormField :label="t('account.type')" :name="field('type')">
       <USelect :model-value="form.type" :items="types" @update:model-value="setType($event)" />
     </UFormField>
     <UFormField
-      label="Currency"
+      :label="t('account.currency')"
       :name="field('currency')"
-      :help="lockCurrency ? 'Fixed once there are transactions.' : undefined"
+      :help="lockCurrency ? t('account.currencyLocked') : undefined"
     >
       <USelect v-model="form.currency" :items="currencies" :disabled="lockCurrency" />
     </UFormField>
   </div>
   <UFormField
-    :label="owed ? 'Amount owed at the start' : 'Starting balance'"
+    :label="t(owed ? 'account.owedStart' : 'account.startingBalance')"
     :name="field('initialBalance')"
-    :help="
-      owed
-        ? 'What you owed before the first transaction you record.'
-        : 'The balance before the first transaction you record.'
-    "
+    :help="t(owed ? 'account.owedHelp' : 'account.balanceHelp')"
   >
     <MoneyInput v-model="form.balance" :currency="form.currency" />
   </UFormField>

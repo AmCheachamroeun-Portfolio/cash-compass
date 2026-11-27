@@ -3,8 +3,9 @@
 **Navigate your money with confidence.**
 
 CashCompass is a personal finance web app. It brings accounts, spending, budgets, savings goals and
-recurring payments into one place, in seven currencies. You can try it immediately in demo mode with
-no sign-up and no configuration, or connect your own Supabase project for real accounts.
+recurring payments into one place, shows what is coming next, and produces monthly reports. It works
+in English and Khmer and in seven currencies. You can try it immediately in demo mode with no
+sign-up and no configuration, or connect your own Supabase project for real accounts.
 
 ![Nuxt](https://img.shields.io/badge/Nuxt-4-00DC82?logo=nuxt&logoColor=white)
 ![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)
@@ -18,13 +19,17 @@ no sign-up and no configuration, or connect your own Supabase project for real a
 > storage and every account-mode request have **not** been run against a real Supabase project.
 > See [What is verified](#what-is-verified).
 
+> **Upgrading an existing database?** Apply migrations `000600`, `000700` and `000800` **before**
+> running this version in account mode. See [Upgrading](#upgrading-an-existing-database).
+
 ![Overview in light mode](docs/screenshots/overview-light.png)
 
 ## Contents
 
 [Features](#features) · [Stack](#stack) · [Quick start](#quick-start) ·
-[Demo mode](#demo-mode) · [Supabase setup](#supabase-setup) · [Health check](#automated-health-check) ·
-[Architecture](#architecture) ·
+[Demo mode](#demo-mode) · [Languages](#languages) · [Installing as an app](#installing-as-an-app) ·
+[Calculations](#how-figures-are-calculated) · [Supabase setup](#supabase-setup) ·
+[Health check](#automated-health-check) · [Architecture](#architecture) ·
 [Project structure](#project-structure) · [Database](#database) · [Security](#security) ·
 [Testing](#testing) · [Deploying later](#deploying-later) · [Limitations](#known-limitations) ·
 [Screenshots](#screenshots)
@@ -40,40 +45,35 @@ no sign-up and no configuration, or connect your own Supabase project for real a
 | **Budgets**              | Overall and per-category monthly limits, warning at 80% and over budget above 100%, copy from last month                                                                           |
 | **Savings goals**        | Targets, optional dates, contributions and withdrawals with history, suggested monthly amount                                                                                      |
 | **Recurring**            | Daily, weekly, monthly and yearly schedules, subscriptions, pause and resume, recorded without duplicates                                                                          |
+| **Calendar**             | Month grid and agenda of recorded and scheduled items and goal deadlines, with filters and keyboard navigation                                                                     |
+| **Forecast**             | Projected balances for 30, 60 or 90 days, for all accounts or one, with the lowest point and below-zero warnings                                                                   |
 | **Analytics**            | Income against expenses, cash flow, category trends, largest expenses and month-over-month comparison                                                                              |
-| **Currencies**           | USD, KHR, EUR, GBP, JPY, THB and SGD, converted with rates you enter                                                                                                               |
-| **Settings**             | Profile, preferences, rates, categories, accounts, data export and account deletion                                                                                                |
+| **Reports**              | Monthly, yearly or custom-period statements with comparisons, accounts, categories, budgets and goals; PDF download in either language                                             |
+| **Notifications**        | In-app notices for upcoming payments and renewals, budgets, goals and projected shortfalls; mark read and choose which groups you see                                              |
+| **Currencies**           | USD, KHR, EUR, GBP, JPY, THB and SGD, converted with dated rates you enter                                                                                                         |
+| **Settings**             | Profile, language and preferences, rates, categories, accounts, notifications, data export and account deletion                                                                    |
 | **Accounts and sign-in** | Registration, email confirmation, sign-in, password reset, onboarding and protected pages (needs Supabase)                                                                         |
 
 Light and dark themes, a collapsible sidebar, a mobile tab bar and a quick-add button are included.
 Press <kbd>N</kbd> inside the app to add a transaction.
 
-Insights are plain arithmetic over your own records. There are no predictions and no external
-services involved.
-
-### Money rules
-
-- Amounts are stored as `numeric(19,4)` and handled in JavaScript as decimal strings with
-  [Big.js](https://github.com/MikeMcl/big.js), never as floating-point numbers.
-- Balances and goal totals are always calculated from records, never stored.
-- A transfer is one record, so it never counts as income or expense.
-- A credit card balance that you owe is negative and is listed as a liability.
-- Adding to a savings goal earmarks money you already hold. It creates no expense.
-- Exchange rates are entered by you and used directly or inverted. The current rate also applies to
-  past records. When a rate is missing, the affected amounts are left out and the screen says so.
+Insights, forecasts and notifications are plain arithmetic over your own records. No model
+estimates anything and no external service is involved.
 
 ## Stack
 
-| Layer                | Technology                                              |
-| -------------------- | ------------------------------------------------------- |
-| Framework            | Nuxt 4, Vue 3 (`<script setup>`), strict TypeScript     |
-| Server               | Nitro API routes                                        |
-| Data, sign-in, files | Supabase: PostgreSQL, Auth, Storage, Row Level Security |
-| Interface            | Nuxt UI 4, Tailwind CSS 4, Lucide icons, Geist typeface |
-| State and utilities  | Pinia, VueUse, date-fns, Big.js                         |
-| Charts               | ECharts through vue-echarts                             |
-| Validation           | Zod, shared by the browser and the server               |
-| Quality              | Vitest, ESLint, Prettier, vue-tsc                       |
+| Layer                | Technology                                               |
+| -------------------- | -------------------------------------------------------- |
+| Framework            | Nuxt 4, Vue 3 (`<script setup>`), strict TypeScript      |
+| Server               | Nitro API routes                                         |
+| Data, sign-in, files | Supabase: PostgreSQL, Auth, Storage, Row Level Security  |
+| Interface            | Nuxt UI 4, Tailwind CSS 4, Lucide icons, Geist typeface  |
+| State and utilities  | Pinia, VueUse, date-fns, Big.js                          |
+| Charts               | ECharts through vue-echarts                              |
+| Languages            | Official Nuxt i18n module, Noto Sans Khmer               |
+| PDF reports          | HarfBuzz text shaping and a small PDF writer, in-browser |
+| Validation           | Zod, shared by the browser and the server                |
+| Quality              | Vitest, ESLint, Prettier, vue-tsc                        |
 
 ## Quick start
 
@@ -105,11 +105,88 @@ Open <http://localhost:3000> and choose **Explore the demo**.
 Demo mode runs the whole product on fictional sample data.
 
 - It needs no Supabase project and sends no financial data anywhere.
+- Every screen works in it, including reports, PDF download, forecast, calendar and notifications.
 - Changes are saved in your browser (`localStorage`, key `cashcompass:demo:v1`) and survive reloads.
 - It is labelled on screen, and **Reset data** restores the original sample.
 - It is separate from account data. Screens talk to one interface, `FinanceRepository`, with a
   browser implementation for the demo and an API implementation for signed-in use.
 - Receipts are limited to 400 KB in the demo because browser storage is small.
+
+## Languages
+
+English is the default. Khmer is chosen from the language button on the public pages, or in
+**Settings → Preferences**.
+
+- The choice is kept in a cookie (`cc-locale`), per browser. It is independent of your reporting
+  currency, and changing it keeps all records.
+- Account names, descriptions, notes and your own category names are shown as you typed them.
+  Built-in categories are translated.
+- Khmer pages write numbers with Western digits and comma grouping, and riel as `16,000៛`. Chrome
+  carries no Khmer number or date formats, so this keeps screens and PDFs consistent.
+- Messages live in `i18n/locales/<code>/`. A unit test fails if the two languages do not have the
+  same keys, or if a server or database error message has no Khmer translation.
+- **The Khmer wording has not been reviewed by a native speaker.** Please read it before relying on
+  it.
+
+## Installing as an app
+
+CashCompass ships a web app manifest and icons, so supporting browsers can install it on a computer
+or phone. It then opens in its own window.
+
+- The service worker is registered only in a production build, and needs HTTPS (or `localhost`).
+- It stores three public files: an offline page, the icon and the favicon. It does **not** store
+  pages, API responses, sign-in details or financial data.
+- Without a connection you see the offline page. The app itself, including the demo, does not open
+  offline.
+- If you change one of those three files, change the cache name in `public/sw.js`.
+
+## How figures are calculated
+
+### Money
+
+- Amounts are stored as `numeric(19,4)` and handled in JavaScript as decimal strings with
+  [Big.js](https://github.com/MikeMcl/big.js), never as floating-point numbers.
+- Balances and goal totals are always calculated from records, never stored.
+- A transfer is one record, so it never counts as income or expense.
+- A credit card balance that you owe is negative and is listed as a liability.
+- Adding to a savings goal earmarks money you already hold. It creates no expense.
+- An archived account counts in history up to the day it was archived, and not afterwards.
+
+### Exchange rates
+
+- You enter every rate. Nothing is fetched.
+- A rate applies from its start date until a later rate for the same pair starts. An undated
+  **opening** rate covers dates that no dated rate does.
+- Income, expenses and budgets use the rate in force on each transaction's date. Current balances
+  use today's rate. A rate works in both directions.
+- **Add** a new rate to record a change. **Correcting** a rate changes every result it covers.
+- Rates saved before this version became opening rates, so earlier results did not change. No
+  historical rates were invented.
+- When no rate applies, the amount is left out of totals and the screen says so.
+
+### Forecast
+
+- Starts from today's balances, then adds transactions you dated in the future and occurrences of
+  active schedules. Nothing is estimated from past spending.
+- An occurrence already recorded is not counted again. An overdue one counts today.
+- Schedules that are paused, ended or on archived accounts are ignored.
+- Transfers are included only when entered with a future date.
+- Today's exchange rates are used for the whole period.
+- A below-zero warning covers the combined balance and non-credit accounts.
+
+### Reports
+
+- A running period stops at today.
+- The opening balance is the end of the previous day. Any change that is not income or expense
+  (exchange rates, transfers, archiving) is shown separately.
+- Budgets are compared over the whole months the period touches.
+
+### Notifications
+
+Notices are worked out from your records when the app is open: payments due within 3 days,
+subscription renewals within 7, budgets at 80% or over, goals reached or due within 14 days, and
+balances projected below zero within 30 days. Only what you have read and switched off is saved.
+Nothing is sent by email, text or push.
 
 ## Supabase setup
 
@@ -152,6 +229,20 @@ Or paste each file in `supabase/migrations/` into the dashboard's SQL editor, in
 The migrations create the tables, Row Level Security policies, database functions and the private
 `receipts` storage bucket. New users receive default categories automatically.
 
+#### Upgrading an existing database
+
+If you applied an earlier version's migrations, apply only the new ones, in order, with
+`npx supabase db push` or the SQL editor:
+
+| File                                       | Change                                                        |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `20261127000600_exchange_rate_history.sql` | Adds a start date to exchange rates. Existing rates keep none |
+| `20261127000700_privilege_hardening.sql`   | Removes database privileges the app never uses                |
+| `20261127000800_notifications.sql`         | Adds read notices and the choice of notification groups       |
+
+They change no existing rows and are safe to run more than once. Back up first, as for any schema
+change. There are no new environment variables.
+
 ### 3. Configure authentication
 
 In **Authentication → URL Configuration**:
@@ -181,10 +272,11 @@ Run through this list once on your project:
 2. Add an expense and a transfer, then check both account balances.
 3. Upload a receipt, open it and delete the transaction.
 4. Create a recurring payment that starts in the past and confirm each date appears once.
-5. Set a budget, a goal and an exchange rate.
+5. Set a budget, a goal, an exchange rate, and a second rate for the same pair with a later date.
 6. Import a CSV file and export it again.
-7. Register a second user and confirm that neither can see the other's records.
-8. Sign out, reset the password, then delete a test account from **Settings → Security**.
+7. Download a report PDF, open the calendar and forecast, and mark a notification read.
+8. Register a second user and confirm that neither can see the other's records.
+9. Sign out, reset the password, then delete a test account from **Settings → Security**.
 
 After changing the schema, regenerate the types:
 
@@ -327,10 +419,11 @@ then, because a run that never starts produces no failure.
 ```text
 app/
   components/     interface, grouped by feature
-  composables/    app mode, repository, dialogs, filters
+  composables/    app mode, repository, dialogs, filters, language
   layouts/        public, sign-in and application shells
   middleware/     route protection
   pages/          routes
+  plugins/        language choice, service worker registration
   repositories/   demo and API data access
   stores/         Pinia finance store
 server/
@@ -338,33 +431,36 @@ server/
   middleware/     security headers, origin check, rate limit
   services/       database operations
   utils/          session handling, errors, file inspection
+i18n/locales/     English and Khmer messages
 shared/
   finance/        pure financial logic
+  report/ pdf/    report layout and PDF writing
   demo/           demo engine and sample data
   schemas/        Zod schemas
   types/          domain and database types
 supabase/         migrations and optional seed
 .github/          daily Supabase health check
 tests/            unit tests and database checks
-public/brand/     logo and icons
+public/           icons, manifest, service worker, offline page
 docs/screenshots/
 ```
 
 ## Database
 
-| Table                                    | Holds                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| `profiles`                               | Display name and onboarding state, one per user                     |
-| `user_preferences`                       | Reporting currency, theme, date format, default budget              |
-| `accounts`                               | Accounts and opening balances                                       |
-| `categories`                             | Income and expense categories                                       |
-| `transactions`                           | Income, expenses and the sending side of transfers                  |
-| `transfers`                              | The receiving account and amount of a transfer                      |
-| `budgets`                                | Monthly limits, overall or per category                             |
-| `savings_goals`, `savings_contributions` | Goals and their allocation history                                  |
-| `recurring_transactions`                 | Schedules                                                           |
-| `exchange_rates`                         | One manual rate per currency pair                                   |
-| `health_check`                           | One static value read by the daily health check; holds no user data |
+| Table                                    | Holds                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `profiles`                               | Display name and onboarding state, one per user                      |
+| `user_preferences`                       | Reporting currency, theme, date format, budget default, muted groups |
+| `accounts`                               | Accounts and opening balances                                        |
+| `categories`                             | Income and expense categories                                        |
+| `transactions`                           | Income, expenses and the sending side of transfers                   |
+| `transfers`                              | The receiving account and amount of a transfer                       |
+| `budgets`                                | Monthly limits, overall or per category                              |
+| `savings_goals`, `savings_contributions` | Goals and their allocation history                                   |
+| `recurring_transactions`                 | Schedules                                                            |
+| `exchange_rates`                         | Manual rates per currency pair, each with an optional start date     |
+| `notification_reads`                     | Which notices a user has read                                        |
+| `health_check`                           | One static value read by the daily health check; holds no user data  |
 
 Views `account_balances` and `transaction_feed` run with the caller's permissions.
 
@@ -395,8 +491,12 @@ it server-only, protect the route with its own secret, and limit that key to thi
 - JSON bodies and query strings are validated with Zod, and uploads are checked as described
   below. Database errors are replaced with safe messages,
   and logs record where a request failed without its contents.
-- State-changing requests from other origins are refused. Requests are rate limited, more tightly
-  for onboarding, account deletion, receipt, import and export endpoints.
+- State-changing requests from other origins are refused, as are bodies over 5 MB or without a
+  declared length.
+- Privileges the app never uses, including `TRUNCATE` (which Row Level Security does not cover), are
+  revoked.
+- API responses are marked `private, no-store`, and the service worker never stores them.
+- Requests are [rate limited](#rate-limits).
 - Receipts go to a private bucket under the owner's folder. The server checks the file's actual
   bytes (JPEG, PNG, WebP or PDF, 4 MB maximum) and issues links that expire after 60 seconds.
 - CSV export neutralises spreadsheet formulas in text fields.
@@ -406,18 +506,33 @@ it server-only, protect the route with its own secret, and limit that key to thi
 - Responses set `nosniff`, frame denial, referrer, permissions and a limited content security policy,
   plus HSTS in production.
 
+### Rate limits
+
+| Scope                         | Limit                                                                 |
+| ----------------------------- | --------------------------------------------------------------------- |
+| Per signed-in user            | 600 reads and 180 writes a minute; 30 uploads, 20 exports, 10 imports |
+| Per user, deleting an account | 5 attempts in 15 minutes                                              |
+| Per client address            | 300 requests a minute; 20 for sensitive endpoints, per endpoint       |
+
+The counters live in the memory of one server instance. They reset on restart and are not shared, so
+on serverless hosting the real limit is higher. The address comes from `X-Forwarded-For`, which a
+client can forge unless your proxy overwrites it; the per-user limits do not depend on it. Sign-in
+and password requests go straight to Supabase and use its own limits. For strict limits, add
+platform rules or a shared limiter.
+
 This project has not had an independent security review.
 
 ## Testing
 
 ```bash
-npm run test       # 77 unit tests
-npm run test:db    # 41 database checks
+npm run test       # 152 unit tests
+npm run test:db    # 56 database checks
 ```
 
-Unit tests cover balances and income and expense totals, transfers, budgets, savings, currency
-conversion, recurring schedules, duplicate detection, validation, CSV handling, the demo engine and
-server helpers.
+Unit tests cover balances and income and expense totals, transfers, budgets, savings, current and
+historical currency conversion, recurring schedules, calendar, forecast, notifications, reports and
+PDF output, translations, duplicate detection, validation, CSV handling, the demo engine, the
+service worker and server helpers.
 
 `test:db` needs a local PostgreSQL 15 or later and a superuser connection through the usual `PG*`
 variables. It creates a temporary database, applies every migration over small stand-ins for
@@ -426,19 +541,26 @@ the database.
 
 ### What is verified
 
-| Checked locally                                                          | Needs your Supabase project                             |
-| ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Type check, lint and formatting                                          | Registration, confirmation, sign-in and password reset  |
-| Unit tests                                                               | Sessions and protected pages with a real user           |
-| Migrations, ownership isolation and integrity rules on plain PostgreSQL  | Migrations on Supabase itself                           |
-| Production build and security headers                                    | Every account-mode API request, end to end              |
-| Demo workflows, desktop and mobile layouts, both themes, in Chrome       | Receipt upload, viewing and removal in Storage          |
-| API answers `503` when unconfigured                                      | Account deletion and email delivery                     |
-| Health-check migration, and its workflow script against a local stand-in | The health check on GitHub Actions against your project |
+| Checked locally                                                                         | Needs your Supabase project or a person                 |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Type check, lint and formatting                                                         | Registration, confirmation, sign-in and password reset  |
+| Unit tests                                                                              | Sessions and protected pages with a real user           |
+| Migrations, upgrade from the first version, and ownership isolation on plain PostgreSQL | Migrations on Supabase itself                           |
+| Production build; no console or hydration errors in the pages visited                   | Every account-mode API request, end to end              |
+| Demo workflows, desktop and phone layouts, both themes, in Chrome                       | Receipt upload, viewing and removal in Storage          |
+| Khmer screens and PDF layout in Chrome                                                  | Khmer wording, by a native speaker                      |
+| Installability and the offline page in desktop Chrome                                   | Installing on real iPhone and Android devices           |
+| Automated accessibility rules (axe) on the main screens                                 | Screen readers and a manual accessibility review        |
+| API answers `503` when unconfigured                                                     | Account deletion and email delivery                     |
+| Health-check migration, and its workflow script against a local stand-in                | The health check on GitHub Actions against your project |
 
-Account-mode code is type checked, and its query column lists were checked against the migrated
-schema, but it has never talked to a running Supabase service. Expect to fix issues on first
-connection. Safari, Firefox, real mobile devices and screen readers have not been tested.
+Account-mode code is type checked and its database side is tested directly, but it has never talked
+to a running Supabase service. Expect to fix issues on first connection. Safari and Firefox have not
+been tested.
+
+The accessibility scan reports one rule it still does not pass, `label-content-name-mismatch` (an
+experimental rule): the account menu is labelled “Account menu” while showing initials, and each
+calendar day is labelled with its date and item count, not the item titles drawn inside it.
 
 ## Deploying later
 
@@ -449,7 +571,7 @@ Nothing is deployed and no infrastructure exists. When you are ready for Vercel 
 3. Choose a Node.js version that satisfies `engines` in `package.json`.
 4. Set the three environment variables, with `NUXT_PUBLIC_SITE_URL` set to the public address.
 5. Add the production redirect URLs and a custom SMTP provider in Supabase.
-6. Replace or supplement the in-memory rate limiter.
+6. Replace or supplement the in-memory [rate limiter](#rate-limits).
 7. Repeat the checks in [step 5](#5-check-it-works).
 
 To run the built server yourself:
@@ -462,27 +584,36 @@ node --env-file=.env .output/server/index.mjs
 ## Known limitations
 
 - Account mode has not been verified against a live Supabase project.
-- The rate limiter is kept in memory, per server instance, and relies on the client address supplied
-  by the hosting proxy. Serverless hosting needs a shared limiter or platform rules.
-- Past records are converted at today's exchange rate. There is no rate history or automatic rates.
+- [Rate limits](#rate-limits) are kept in memory, per server instance.
+- Exchange rates are entered by hand.
+- Forecasts include only future-dated entries and schedules, so everyday spending that is not
+  entered ahead makes real balances lower than projected.
+- Recurring payments are recorded, and notifications appear, only when the app is used.
+- Offline, only an explanation page is shown.
+- The language choice is remembered per browser, not per account.
+- Khmer wording needs review by a native speaker.
 - CSV import flags rows that match already recorded transactions. Identical rows inside one file are
   all kept, because repeated purchases can be real.
 - A CSV import is limited to 2,000 rows.
-- Recurring payments are only recorded when the app is used.
 - Email links must be opened in the browser that requested them.
-- There is no bank connection, shared household access, offline mode or translation.
-- The build warns that some JavaScript chunks are larger than 500 kB.
+- There is no bank connection or shared household access.
+- Two JavaScript files are larger than 500 kB before compression: the application core (about
+  255 kB compressed) and the chart library (about 185 kB compressed, loaded where charts appear).
 - There are no automated browser tests in the repository.
 
 ## Screenshots
 
 All captured from the running app in demo mode. Every name and amount is fictional.
 
-| Light                                                      | Dark                                                     |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| ![Landing page, light](docs/screenshots/landing-light.png) | ![Landing page, dark](docs/screenshots/landing-dark.png) |
-| ![Overview, light](docs/screenshots/overview-light.png)    | ![Overview, dark](docs/screenshots/overview-dark.png)    |
-| ![Analytics, light](docs/screenshots/analytics-light.png)  | ![Analytics, dark](docs/screenshots/analytics-dark.png)  |
+| Light                                                     | Dark                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------- |
+| ![Overview, light](docs/screenshots/overview-light.png)   | ![Overview, dark](docs/screenshots/overview-dark.png)   |
+| ![Forecast, light](docs/screenshots/forecast-light.png)   | ![Forecast, dark](docs/screenshots/forecast-dark.png)   |
+| ![Analytics, light](docs/screenshots/analytics-light.png) | ![Analytics, dark](docs/screenshots/analytics-dark.png) |
+
+| Calendar                                         | Reports                                        |
+| ------------------------------------------------ | ---------------------------------------------- |
+| ![Calendar](docs/screenshots/calendar-light.png) | ![Reports](docs/screenshots/reports-light.png) |
 
 | Transactions                                             | Accounts                                         |
 | -------------------------------------------------------- | ------------------------------------------------ |
@@ -492,12 +623,31 @@ All captured from the running app in demo mode. Every name and amount is fiction
 | ---------------------------------------------- | -------------------------------------------------- |
 | ![Budgets](docs/screenshots/budgets-light.png) | ![Savings goals](docs/screenshots/goals-light.png) |
 
-![Recurring payments](docs/screenshots/recurring-light.png)
+| Recurring payments                                 | Notifications                                              |
+| -------------------------------------------------- | ---------------------------------------------------------- |
+| ![Recurring](docs/screenshots/recurring-light.png) | ![Notifications](docs/screenshots/notifications-light.png) |
+
+![Landing page](docs/screenshots/landing-light.png)
+
+### Khmer
+
+| Overview                                                     | Overview, dark                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| ![Overview in Khmer](docs/screenshots/overview-km-light.png) | ![Overview in Khmer, dark](docs/screenshots/overview-km-dark.png) |
+
+| Calendar                                                     | Reports                                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| ![Calendar in Khmer](docs/screenshots/calendar-km-light.png) | ![Reports in Khmer](docs/screenshots/reports-km-light.png) |
+
+![Landing page in Khmer](docs/screenshots/landing-km-light.png)
 
 ### Mobile
 
 <p>
-  <img src="docs/screenshots/overview-mobile.png" alt="Overview on a phone" width="260">
-  <img src="docs/screenshots/transactions-mobile.png" alt="Transactions on a phone" width="260">
-  <img src="docs/screenshots/budgets-mobile.png" alt="Budgets on a phone" width="260">
+  <img src="docs/screenshots/overview-mobile.png" alt="Overview on a phone" width="240">
+  <img src="docs/screenshots/transactions-mobile.png" alt="Transactions on a phone" width="240">
+  <img src="docs/screenshots/calendar-mobile.png" alt="Calendar on a phone" width="240">
+  <img src="docs/screenshots/forecast-mobile.png" alt="Forecast on a phone" width="240">
+  <img src="docs/screenshots/overview-mobile-km-dark.png" alt="Overview in Khmer on a phone, dark" width="240">
+  <img src="docs/screenshots/budgets-mobile-km-dark.png" alt="Budgets in Khmer on a phone, dark" width="240">
 </p>

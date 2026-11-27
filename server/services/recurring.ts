@@ -48,6 +48,7 @@ export async function saveRecurring(context: ApiContext, input: RecurringInput, 
     input,
     existing,
     existing ? await lastRecorded(context, existing.id) : null,
+    todayISO(),
   )
   const row = {
     name: input.name,
@@ -112,18 +113,25 @@ export async function processRecurring(context: ApiContext, today: string) {
   ])
   const archived = new Set(accounts.filter((a) => a.archivedAt).map((a) => a.id))
   let created = 0
+  let failure: unknown
   for (const rule of (rows as unknown as Row[]).map(toRecurring)) {
     if (archived.has(rule.accountId)) continue
     const { dates, nextDate } = dueOccurrences(rule, today)
     if (!dates.length) continue
-    created += await unwrap(
-      context.db.rpc('apply_recurring', {
-        p_rule: rule.id,
-        p_expected_next: rule.nextDate!,
-        p_dates: dates,
-        p_next: nextDate,
-      }),
-    )
+    try {
+      created += await unwrap(
+        context.db.rpc('apply_recurring', {
+          p_rule: rule.id,
+          p_expected_next: rule.nextDate!,
+          p_dates: dates,
+          p_next: nextDate,
+        }),
+      )
+    } catch (error) {
+      // One schedule that cannot be recorded must not hold back the others.
+      failure = error
+    }
   }
+  if (failure && !created) throw failure
   return { created }
 }

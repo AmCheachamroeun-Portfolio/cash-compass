@@ -2,6 +2,7 @@
 export function useAction() {
   const pending = ref(false)
   const toast = useToast()
+  const { explain } = useErrorText()
 
   async function run(action: () => Promise<unknown>, success?: string): Promise<boolean> {
     if (pending.value) return false
@@ -11,7 +12,7 @@ export function useAction() {
       if (success) toast.add({ title: success, icon: 'i-lucide-check', color: 'neutral' })
       return true
     } catch (error) {
-      toast.add({ title: errorMessage(error), icon: 'i-lucide-circle-alert', color: 'error' })
+      toast.add({ title: explain(error), icon: 'i-lucide-circle-alert', color: 'error' })
       return false
     } finally {
       pending.value = false

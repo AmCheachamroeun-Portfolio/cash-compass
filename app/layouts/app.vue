@@ -3,6 +3,7 @@ const store = useFinanceStore()
 const editor = useTransactionEditor()
 const colorMode = useColorMode()
 const { isDemo } = useAppMode()
+const { t } = useLanguage()
 
 onMounted(() => {
   if (store.status === 'idle') store.load()
@@ -42,7 +43,7 @@ defineShortcuts({
       href="#main"
       class="sr-only z-50 rounded-md bg-default px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
     >
-      Skip to content
+      {{ t('nav.skip') }}
     </a>
     <AppSidebar />
     <div class="flex min-w-0 flex-1 flex-col">
@@ -54,9 +55,9 @@ defineShortcuts({
       >
         <div v-if="store.status === 'error'" class="panel">
           <ErrorState :message="store.error" @retry="store.load()">
-            <UButton v-if="!isDemo" color="neutral" variant="ghost" to="/login"
-              >Sign in again</UButton
-            >
+            <UButton v-if="!isDemo" color="neutral" variant="ghost" to="/login">{{
+              t('nav.signInAgain')
+            }}</UButton>
           </ErrorState>
         </div>
         <slot v-else-if="store.workspace && store.workspace.profile.onboardedAt" />

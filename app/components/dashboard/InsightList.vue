@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import type { Insight } from '#shared/finance/insights'
 
+const { t } = useLanguage()
 defineProps<{ insights: Insight[] }>()
 </script>
 
 <template>
-  <section v-if="insights.length" aria-label="Financial insights" class="panel overflow-hidden">
+  <section
+    v-if="insights.length"
+    :aria-label="t('overview.insights')"
+    class="panel overflow-hidden"
+  >
     <ul
       class="grid gap-px bg-(--ui-border) sm:grid-cols-2"
       :class="
@@ -28,7 +33,7 @@ defineProps<{ insights: Insight[] }>()
           }"
         />
         <div>
-          <h3 class="text-sm font-medium text-highlighted">{{ insight.title }}</h3>
+          <h2 class="text-sm font-medium text-highlighted">{{ insight.title }}</h2>
           <p class="mt-0.5 text-[13px] leading-snug text-muted">{{ insight.detail }}</p>
         </div>
       </li>

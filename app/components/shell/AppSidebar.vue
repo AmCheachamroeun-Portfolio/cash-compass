@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const collapsed = useCookie<boolean>('cc-sidebar-collapsed', { default: () => false })
 const route = useRoute()
+const { t } = useLanguage()
 </script>
 
 <template>
@@ -9,23 +10,23 @@ const route = useRoute()
     :class="collapsed ? 'w-17' : 'w-60'"
   >
     <div class="flex h-15 items-center px-4.5">
-      <NuxtLink to="/app" class="rounded" aria-label="CashCompass overview">
+      <NuxtLink to="/app" class="rounded" :aria-label="t('nav.home')">
         <AppLogo :compact="collapsed" class="h-7" />
       </NuxtLink>
     </div>
 
-    <nav aria-label="Main" class="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+    <nav :aria-label="t('nav.main')" class="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
       <UTooltip
         v-for="item in NAVIGATION"
         :key="item.to"
-        :text="item.label"
+        :text="t(item.label)"
         :disabled="!collapsed"
         :content="{ side: 'right' }"
       >
         <NuxtLink
           :to="item.to"
           :aria-current="isActivePath(route.path, item.to) ? 'page' : undefined"
-          :aria-label="item.label"
+          :aria-label="t(item.label)"
           class="flex h-9 items-center gap-2.5 rounded-md px-3 text-sm transition-colors"
           :class="
             isActivePath(route.path, item.to)
@@ -34,7 +35,7 @@ const route = useRoute()
           "
         >
           <UIcon :name="item.icon" class="size-4.5 shrink-0" />
-          <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
+          <span v-if="!collapsed" class="truncate">{{ t(item.label) }}</span>
         </NuxtLink>
       </UTooltip>
     </nav>
@@ -46,11 +47,11 @@ const route = useRoute()
         color="neutral"
         variant="ghost"
         class="w-full px-3"
-        :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+        :aria-label="t(collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
         :aria-expanded="!collapsed"
         @click="collapsed = !collapsed"
       >
-        <span v-if="!collapsed">Collapse</span>
+        <span v-if="!collapsed">{{ t('nav.collapse') }}</span>
       </UButton>
     </div>
   </aside>

@@ -6,13 +6,19 @@ import { assertPrecision } from '#shared/finance/rules'
 import { onboardingSchema } from '#shared/schemas'
 import type { CurrencyCode } from '#shared/types/domain'
 
-useHead({ title: 'Set up your workspace' })
+const { t, locale } = useLanguage()
+const { say } = useErrorText()
+useHead({ title: () => t('onboard.title') })
 
 const store = useFinanceStore()
 const signOut = useSignOut()
 const { pending, run } = useAction()
 
-const STEPS = ['You', 'First account', 'Budget'] as const
+const STEPS = [
+  { label: 'onboard.stepYou', title: 'onboard.title', hint: 'onboard.youHint' },
+  { label: 'onboard.stepAccount', title: 'onboard.accountTitle', hint: 'onboard.accountHint' },
+  { label: 'onboard.stepBudget', title: 'onboard.budgetTitle', hint: 'onboard.budgetHint' },
+] as const
 const FIELDS = [['displayName', 'currency'], ['account'], ['monthlyBudget']]
 const step = ref(0)
 const loading = ref(true)
@@ -30,7 +36,9 @@ watch(
   () => form.currency,
   (currency) => (form.account.currency = currency),
 )
-const currencies = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }))
+const currencies = computed(() =>
+  CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${t(`currencyName.${c.code}`)}` })),
+)
 const payload = () => ({ ...form, account: accountPayload(form.account) })
 
 async function load() {
@@ -55,13 +63,13 @@ function validate() {
     ? []
     : parsed.error.issues
         .filter((i) => FIELDS[step.value]!.includes(String(i.path[0])))
-        .map((i) => ({ name: i.path.join('.'), message: i.message }))
+        .map((i) => ({ name: i.path.join('.'), message: say(i.message) }))
   const precision = (name: string, amount: string, currency: CurrencyCode) => {
     if (errors.length || !amount.trim()) return
     try {
       assertPrecision(amount.replace(/[,\s]/g, ''), currency)
     } catch (error) {
-      errors.push({ name, message: errorMessage(error) })
+      errors.push({ name, message: say(errorMessage(error)) })
     }
   }
   if (step.value === 1)
@@ -81,7 +89,7 @@ async function next() {
     await useRepository().completeOnboarding(onboardingSchema.parse(payload()))
     store.reset()
     await navigateTo('/app', { replace: true })
-  }, 'Your workspace is ready')
+  }, t('onboard.ready'))
 }
 </script>
 
@@ -89,7 +97,10 @@ async function next() {
   <div class="flex min-h-dvh flex-col">
     <header class="flex h-16 items-center justify-between px-4 sm:px-8">
       <AppLogo class="h-7" />
-      <UButton color="neutral" variant="ghost" @click="run(() => signOut())">Sign out</UButton>
+      <LanguageMenu class="ms-auto me-1" />
+      <UButton color="neutral" variant="ghost" @click="run(() => signOut())">{{
+        t('nav.signOut')
+      }}</UButton>
     </header>
     <main class="mx-auto w-full max-w-lg px-4 pt-6 pb-16">
       <div v-if="loading" class="panel"><LoadingRows :rows="4" /></div>
@@ -97,10 +108,10 @@ async function next() {
         <ErrorState :message="loadError" @retry="load" />
       </div>
       <template v-else>
-        <ol class="mb-6 grid grid-cols-3 gap-2" aria-label="Setup progress">
+        <ol class="mb-6 grid grid-cols-3 gap-2" :aria-label="t('onboard.progress')">
           <li
-            v-for="(label, i) in STEPS"
-            :key="label"
+            v-for="(item, i) in STEPS"
+            :key="item.label"
             :aria-current="i === step ? 'step' : undefined"
           >
             <span
@@ -110,7 +121,7 @@ async function next() {
             <span
               class="mt-1.5 block text-xs"
               :class="i === step ? 'font-medium text-highlighted' : 'text-muted'"
-              >{{ label }}</span
+              >{{ t(item.label) }}</span
             >
           </li>
         </ol>
@@ -120,26 +131,20 @@ async function next() {
             tabindex="-1"
             class="text-xl font-semibold tracking-tight text-highlighted outline-none"
           >
-            {{ ['Set up your workspace', 'Add your first account', 'Plan this month'][step] }}
+            {{ t(STEPS[step]!.title) }}
           </h1>
           <p class="mt-1.5 text-sm text-muted">
-            {{
-              [
-                'Choose how CashCompass addresses you and reports totals.',
-                'Where is your money today? You can add more later.',
-                'An overall spending limit for the month. You can skip this.',
-              ][step]
-            }}
+            {{ t(STEPS[step]!.hint) }}
           </p>
           <UForm :state="form" :validate="validate" class="mt-6 space-y-4" @submit="next">
             <template v-if="step === 0">
-              <UFormField label="Display name" name="displayName">
+              <UFormField :label="t('settings.displayName')" name="displayName">
                 <UInput v-model="form.displayName" autocomplete="name" :maxlength="60" autofocus />
               </UFormField>
               <UFormField
-                label="Reporting currency"
+                :label="t('settings.reportingCurrency')"
                 name="currency"
-                help="Totals and charts are shown in this currency."
+                :help="t('onboard.currencyHint')"
               >
                 <USelect v-model="form.currency" :items="currencies" />
               </UFormField>
@@ -151,7 +156,11 @@ async function next() {
               :show-appearance="false"
             />
             <template v-else>
-              <UFormField label="Monthly budget" name="monthlyBudget" help="Optional">
+              <UFormField
+                :label="t('onboard.monthlyBudget')"
+                name="monthlyBudget"
+                :help="t('onboard.optional')"
+              >
                 <MoneyInput
                   v-model="form.monthlyBudget"
                   :currency="form.currency"
@@ -160,13 +169,14 @@ async function next() {
                 />
               </UFormField>
               <p class="rounded-md bg-elevated px-3.5 py-3 text-[13px] text-muted">
-                {{ form.account.name }} starts with
+                {{ t('onboard.startsWith', { name: form.account.name }) }}
                 <span class="figure font-medium text-highlighted">{{
                   formatMoney(
                     payload().account.initialBalance.replace(/[,\s]/g, '') || '0',
                     form.account.currency,
+                    { locale },
                   )
-                }}</span>. Sixteen common categories are ready for you.
+                }}</span>. {{ t('onboard.categoriesReady') }}
               </p>
             </template>
             <div class="flex justify-between gap-2 pt-2">
@@ -176,10 +186,10 @@ async function next() {
                 variant="ghost"
                 icon="i-lucide-arrow-left"
                 @click="step -= 1"
-                >Back</UButton
+                >{{ t('onboard.back') }}</UButton
               >
               <UButton type="submit" class="ms-auto" :loading="pending">
-                {{ step < STEPS.length - 1 ? 'Continue' : 'Finish setup' }}
+                {{ t(step < STEPS.length - 1 ? 'onboard.continue' : 'onboard.finish') }}
               </UButton>
             </div>
           </UForm>

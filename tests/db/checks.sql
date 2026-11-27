@@ -132,6 +132,30 @@ select t.ok(public.copy_budgets('2026-11-01', '2026-12-01') = 0, 'copying again 
 
 select t.rejects($q$insert into public.exchange_rates (base, quote, rate) values ('USD','KHR',4100), ('KHR','USD',0.0002)$q$,
   'two rates for one currency pair');
+insert into public.exchange_rates (base, quote, rate, effective_date)
+  values ('USD','KHR',4100,null), ('USD','KHR',4150,'2026-06-01'), ('KHR','USD',0.00024,'2026-09-01');
+select t.ok((select count(*) = 3 from public.exchange_rates), 'one pair keeps rates for different start dates');
+select t.rejects($q$insert into public.exchange_rates (base, quote, rate, effective_date)
+  values ('KHR','USD',0.0002,'2026-06-01')$q$, 'two rates for one pair starting the same day');
+select t.rejects('truncate public.transactions cascade', 'truncating, which would bypass row level security');
+select t.rejects('delete from public.user_preferences', 'deleting preferences on their own');
+select t.ok(not has_table_privilege('authenticated', 'public.transaction_feed', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.account_balances', 'DELETE'), 'read models are read only');
+
+-- Notifications: read state and switched-off groups.
+insert into public.notification_reads (key) values ('budget:one:exceeded'), ('goal-done:two:100');
+insert into public.notification_reads (key) values ('budget:one:exceeded') on conflict do nothing;
+select t.ok((select count(*) = 2 from public.notification_reads), 'marking read twice keeps one row');
+select t.rejects($q$insert into public.notification_reads (key) values ('x')$q$, 'unreasonably short notice key');
+select t.rejects($q$update public.notification_reads set key = 'budget:two:exceeded'$q$, 'rewriting read history');
+update public.user_preferences set muted_notifications = array['budgets'];
+select t.rejects($q$update public.user_preferences set muted_notifications = array['everything']$q$,
+  'unknown notification group');
+
+-- A schedule left due, to show another person cannot run it.
+insert into public.recurring_transactions (id, name, type, amount, account_id, category_id, frequency, start_date, next_date)
+select 'aaaaaaaa-2222-4000-8000-000000000002', 'Net', 'expense', 5, bank, food, 'monthly', '2026-11-01', '2026-11-01' from ids;
+
 select t.rejects($q$update public.transactions set receipt_path = 'someone-else/file.png'$q$, 'receipt outside own folder');
 insert into storage.objects (bucket_id, name) values ('receipts', 'aaaaaaaa-0000-4000-8000-000000000001/r.png');
 select t.rejects($q$insert into storage.objects (bucket_id, name)
@@ -145,6 +169,14 @@ select t.ok((select count(*) = 0 from public.transaction_feed), 'feed view enfor
 select t.ok((select count(*) = 0 from public.account_balances), 'balance view enforces row level security');
 select t.ok((select count(*) = 1 from public.profiles), 'other user sees only own profile');
 select t.ok((select count(*) = 0 from storage.objects), 'other user sees no receipts');
+select t.ok((select count(*) = 0 from public.exchange_rates), 'other user sees no exchange rates');
+select t.ok((select count(*) = 0 from public.notification_reads), 'other user sees no read notices');
+select t.rejects($q$insert into public.notification_reads (user_id, key)
+  values ('aaaaaaaa-0000-4000-8000-000000000001', 'budget:planted:exceeded')$q$,
+  'marking someone else''s notice');
+delete from public.notification_reads;
+select t.ok(public.apply_recurring('aaaaaaaa-2222-4000-8000-000000000002', '2026-11-01',
+  array['2026-11-01']::date[], '2026-12-01') = 0, 'other user cannot run a schedule');
 select t.rejects(format($q$select public.save_transaction(null, '{"type":"expense","accountId":"%s",
   "categoryId":"%s","amount":"5","date":"2026-11-03","description":"x"}')$q$, bank, food),
   'writing against another user''s account') from ids;
@@ -155,6 +187,7 @@ delete from public.savings_goals;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select t.ok((select count(*) = 1 from public.savings_goals) and not exists (select 1 from public.transactions where amount = 1),
   'other user cannot change or delete');
+select t.ok((select count(*) = 2 from public.notification_reads), 'other user cannot clear read notices');
 
 set role anon;
 set request.jwt.claim.sub = '';
@@ -166,6 +199,7 @@ set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select public.delete_own_account();
 reset role;
+select t.ok((select count(*) = 0 from public.notification_reads), 'read notices go with the account');
 select t.ok((select count(*) = 0 from public.transactions) and (select count(*) = 0 from public.accounts)
   and (select count(*) = 1 from public.profiles) and (select count(*) = 1 from auth.users),
   'deleting an account removes all of its data and nothing else');

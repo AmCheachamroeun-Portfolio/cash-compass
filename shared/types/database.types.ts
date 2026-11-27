@@ -25,8 +25,13 @@ export type Database = {
           theme: string
           date_format: string
           default_monthly_budget: string | null
+          muted_notifications: string[]
         } & Stamps,
         'user_id'
+      >
+      notification_reads: Table<
+        { user_id: string; key: string; read_at: string },
+        'user_id' | 'key'
       >
       accounts: Table<
         {
@@ -139,7 +144,14 @@ export type Database = {
         'name' | 'type' | 'amount' | 'account_id' | 'category_id' | 'frequency' | 'start_date'
       >
       exchange_rates: Table<
-        { id: string; user_id: string; base: string; quote: string; rate: string } & Stamps,
+        {
+          id: string
+          user_id: string
+          base: string
+          quote: string
+          rate: string
+          effective_date: string | null
+        } & Stamps,
         'base' | 'quote' | 'rate'
       >
     }

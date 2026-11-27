@@ -40,6 +40,7 @@ export async function loadWorkspace(context: ApiContext): Promise<Workspace> {
     contributions,
     recurring,
     rates,
+    reads,
   ] = await Promise.all([
     unwrap(
       db.from('profiles').select('id,display_name,onboarded_at').eq('id', userId).maybeSingle(),
@@ -47,7 +48,7 @@ export async function loadWorkspace(context: ApiContext): Promise<Workspace> {
     unwrap(
       db
         .from('user_preferences')
-        .select('currency,theme,date_format,default_monthly_budget::text')
+        .select('currency,theme,date_format,default_monthly_budget::text,muted_notifications')
         .eq('user_id', userId)
         .maybeSingle(),
     ),
@@ -67,7 +68,14 @@ export async function loadWorkspace(context: ApiContext): Promise<Workspace> {
         .range(a, b),
     ),
     unwrap(db.from('recurring_transactions').select(COLUMNS.recurring).order('name')),
-    unwrap(db.from('exchange_rates').select(COLUMNS.rates).order('base')),
+    unwrap(
+      db
+        .from('exchange_rates')
+        .select(COLUMNS.rates)
+        .order('base')
+        .order('effective_date', { nullsFirst: true }),
+    ),
+    fetchAll((a, b) => db.from('notification_reads').select('key').order('key').range(a, b)),
   ])
 
   if (!profile) {
@@ -101,5 +109,9 @@ export async function loadWorkspace(context: ApiContext): Promise<Workspace> {
     contributions: rows(contributions).map(toContribution),
     recurring: rows(recurring).map(toRecurring),
     rates: rows(rates).map(toRate),
+    notifications: {
+      read: reads.map((r) => r.key),
+      muted: (prefs.muted_notifications ?? []) as Workspace['notifications']['muted'],
+    },
   }
 }

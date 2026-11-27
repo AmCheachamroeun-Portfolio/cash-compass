@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useLanguage()
 defineProps<{ autocomplete: 'current-password' | 'new-password' }>()
 const model = defineModel<string>({ required: true })
 const visible = ref(false)
@@ -18,7 +19,7 @@ const visible = ref(false)
         variant="link"
         size="sm"
         :icon="visible ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-        :aria-label="visible ? 'Hide password' : 'Show password'"
+        :aria-label="t(visible ? 'ui.hidePassword' : 'ui.showPassword')"
         :aria-pressed="visible"
         @click="visible = !visible"
       />

@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { DomainError } from '#shared/finance/errors'
 import { deleteAccountSchema, resetSchema } from '#shared/schemas'
 
+const { t } = useLanguage()
+const { localized } = useErrorText()
 const { data } = useWorkspace()
 const { isDemo } = useAppMode()
 const password = useAction()
@@ -27,14 +29,14 @@ const changePassword = () =>
     const { error } = await client.auth.updateUser({ password: passwordForm.password })
     if (error) throw error
     Object.assign(passwordForm, { current: '', password: '', confirm: '' })
-  }, 'Password changed')
+  }, t('securityAdmin.changed'))
 
 function deleteAccount() {
   const signOut = useSignOut()
   return removal.run(async () => {
     await $fetch('/api/me', { method: 'DELETE', body: { ...deleteForm } })
     await signOut({ to: '/', localOnly: true })
-  }, 'Your account has been deleted')
+  }, t('securityAdmin.deleted'))
 }
 </script>
 
@@ -43,55 +45,56 @@ function deleteAccount() {
     <div v-if="isDemo" class="panel">
       <EmptyState
         icon="i-lucide-lock"
-        title="Not available in the demo"
-        description="Passwords and account deletion apply to signed-in accounts. The demo has neither."
+        :title="t('securityAdmin.demoTitle')"
+        :description="t('securityAdmin.demoHint')"
       />
     </div>
     <template v-else>
-      <Panel title="Password">
+      <Panel :title="t('securityAdmin.password')">
         <UForm
-          :schema="passwordSchema"
+          :schema="localized(passwordSchema)"
           :state="passwordForm"
           class="max-w-sm space-y-4"
           @submit="changePassword"
         >
-          <UFormField label="Current password" name="current">
+          <UFormField :label="t('securityAdmin.current')" name="current">
             <PasswordInput v-model="passwordForm.current" autocomplete="current-password" />
           </UFormField>
           <UFormField
-            label="New password"
+            :label="t('securityAdmin.new')"
             name="password"
-            help="At least 8 characters, with a letter and a number."
+            :help="t('auth.passwordHint')"
           >
             <PasswordInput v-model="passwordForm.password" autocomplete="new-password" />
           </UFormField>
-          <UFormField label="Repeat new password" name="confirm">
+          <UFormField :label="t('securityAdmin.repeat')" name="confirm">
             <PasswordInput v-model="passwordForm.confirm" autocomplete="new-password" />
           </UFormField>
-          <UButton type="submit" :loading="password.pending.value">Change password</UButton>
+          <UButton type="submit" :loading="password.pending.value">{{
+            t('securityAdmin.change')
+          }}</UButton>
         </UForm>
       </Panel>
-      <Panel
-        title="Delete account"
-        description="Permanently removes your profile, every financial record and all receipts."
-      >
-        <UButton color="error" variant="outline" @click="deleting = true">Delete account…</UButton>
+      <Panel :title="t('securityAdmin.deleteTitle')" :description="t('securityAdmin.deleteHint')">
+        <UButton color="error" variant="outline" @click="deleting = true">{{
+          t('securityAdmin.deleteOpen')
+        }}</UButton>
       </Panel>
       <FormDialog
         v-model:open="deleting"
-        title="Delete your account"
-        description="This cannot be undone. Export your data first if you want a copy."
+        :title="t('securityAdmin.dialogTitle')"
+        :description="t('securityAdmin.dialogHint')"
         :schema="deleteAccountSchema"
         :state="deleteForm"
-        submit-label="Delete permanently"
+        :submit-label="t('securityAdmin.confirmDelete')"
         destructive
         :pending="removal.pending.value"
         @submit="deleteAccount"
       >
-        <UFormField label="Type DELETE to confirm" name="confirmation">
+        <UFormField :label="t('securityAdmin.typeDelete')" name="confirmation">
           <UInput v-model="deleteForm.confirmation" autocomplete="off" />
         </UFormField>
-        <UFormField label="Password" name="password">
+        <UFormField :label="t('securityAdmin.password')" name="password">
           <PasswordInput v-model="deleteForm.password" autocomplete="current-password" />
         </UFormField>
       </FormDialog>

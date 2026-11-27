@@ -3,13 +3,14 @@ export function useDemoControls() {
   const mode = useAppMode()
   const confirm = useConfirm()
   const { run } = useAction()
+  const { t } = useLanguage()
 
   return {
     async reset() {
       const yes = await confirm.ask({
-        title: 'Reset demo data?',
-        description: 'Your changes in this browser are discarded and the sample data is restored.',
-        confirmLabel: 'Reset demo',
+        title: t('demo.resetTitle'),
+        description: t('demo.resetDescription'),
+        confirmLabel: t('demo.resetConfirm'),
         destructive: true,
       })
       if (!yes) return
@@ -17,7 +18,7 @@ export function useDemoControls() {
         useDemoRepository().reset()
         store.reset()
         await store.load()
-      }, 'Demo data restored')
+      }, t('demo.restored'))
     },
     async exit() {
       await navigateTo('/')

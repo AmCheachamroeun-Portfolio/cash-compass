@@ -1,4 +1,5 @@
 import { bundledIcons } from './app/utils/icons'
+import { DEFAULT_LANGUAGE, LANGUAGES, MESSAGE_FILES } from './shared/i18n'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -8,13 +9,32 @@ const unconfiguredUrl = 'https://unconfigured.invalid'
 const unconfiguredKey = 'unconfigured'
 
 export default defineNuxtConfig({
-  modules: ['@nuxt/ui', '@nuxtjs/supabase', '@pinia/nuxt', '@nuxt/eslint'],
+  modules: ['@nuxt/ui', '@nuxtjs/supabase', '@pinia/nuxt', '@nuxtjs/i18n', '@nuxt/eslint'],
 
   compatibilityDate: '2026-11-01',
   devtools: { enabled: true },
   css: ['~/assets/css/main.css'],
 
   components: [{ path: '~/components', pathPrefix: false }],
+
+  // One set of URLs for both languages. The choice is kept in a cookie by
+  // app/plugins/language.ts, so the browser's own language never overrides it.
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: DEFAULT_LANGUAGE,
+    detectBrowserLanguage: false,
+    locales: LANGUAGES.map(({ code, tag, name }) => ({
+      code,
+      language: tag,
+      name,
+      files: MESSAGE_FILES.map((file) => `${code}/${file}.ts`),
+    })),
+  },
+
+  vite: {
+    // The WebAssembly build locates its own binary and must not be pre-bundled.
+    optimizeDeps: { exclude: ['harfbuzzjs'] },
+  },
 
   runtimeConfig: {
     public: {
@@ -33,13 +53,15 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      htmlAttrs: { lang: 'en' },
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'apple-touch-icon', href: '/brand/icon-180.png' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'CashCompass' },
       ],
     },
   },

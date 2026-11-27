@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { startOfMonth, subMonths } from 'date-fns'
-import { budgetProgress, BUDGET_STATUS_LABELS } from '#shared/finance/budgets'
+import { budgetProgress } from '#shared/finance/budgets'
 import { mergeMissing } from '#shared/finance/currency'
 import {
-  formatMonth,
   monthOf,
   monthRange,
   parseDate,
@@ -13,22 +12,22 @@ import {
 } from '#shared/finance/dates'
 import { DomainError } from '#shared/finance/errors'
 import { categoryTotals } from '#shared/finance/ledger'
-import { formatMoney } from '#shared/finance/money'
 import { budgetSchema, type BudgetInput } from '#shared/schemas'
 import type { Budget } from '#shared/types/domain'
 
-definePageMeta({ layout: 'app', title: 'Budgets' })
-useHead({ title: 'Budgets' })
+definePageMeta({ layout: 'app', title: 'nav.budgets' })
+const { t, locale } = useLanguage()
+useHead({ title: () => t('nav.budgets') })
 
-const { store, data, currency, categoriesById, money } = useWorkspace()
+const { store, data, currency, categoriesById, categoryName, money, monthName } = useWorkspace()
 const { pending, run } = useAction()
 const confirm = useConfirm()
 const theme = useChartTheme()
 const month = useState('budget-month', () => monthOf(todayISO()))
 
-watchEffect(() => {
-  store.ensureLedger(toISODate(startOfMonth(subMonths(parseDate(`${month.value}-01`), 5))))
-})
+const { error: historyError, retry: loadHistory } = useLedgerRange(() =>
+  toISODate(startOfMonth(subMonths(parseDate(`${month.value}-01`), 5))),
+)
 
 const progressFor = (budget: Budget) =>
   budgetProgress(budget, store.ledger, data.value.accounts, data.value.rates)
@@ -68,15 +67,20 @@ const historyOption = computed(() => {
   return chartOption(
     theme.value,
     code,
-    history.value.map((h) => formatMonth(h.month, 'MMM')),
+    history.value.map((h) => monthName(h.month, 'MMM')),
     [
       {
-        name: 'Budget',
+        name: t('budget.budget'),
         color: theme.value.dark ? '#3d4641' : '#d5d7d1',
         data: comparable.map((p) => p?.budget.amount ?? '0'),
       },
-      { name: 'Spent', color: theme.value.accent, data: comparable.map((p) => p?.spent ?? '0') },
+      {
+        name: t('budget.spent'),
+        color: theme.value.accent,
+        data: comparable.map((p) => p?.spent ?? '0'),
+      },
     ],
+    { locale: locale.value },
   )
 })
 
@@ -96,10 +100,10 @@ const categoryChoice = computed({
 const categoryItems = computed(() => {
   const taken = new Set(current.value.map((p) => p.budget.categoryId))
   return [
-    { value: OVERALL, label: 'Overall (all spending)' },
+    { value: OVERALL, label: t('budget.overallChoice') },
     ...data.value.categories
       .filter((c) => c.kind === 'expense' && !c.archivedAt)
-      .map((c) => ({ value: c.id, label: c.name })),
+      .map((c) => ({ value: c.id, label: categoryName(c)! })),
   ].filter((item) => {
     const id = item.value === OVERALL ? null : item.value
     return !taken.has(id) || id === editing.value?.categoryId
@@ -126,18 +130,20 @@ function edit(budget: Budget | null, categoryId?: string | null) {
 }
 
 async function save(input: BudgetInput) {
-  const done = await run(() => store.mutate((repo) => repo.saveBudget(input)), 'Budget saved')
+  const done = await run(() => store.mutate((repo) => repo.saveBudget(input)), t('budget.saved'))
   if (done) open.value = false
 }
 
 async function remove(budget: Budget) {
   const yes = await confirm.ask({
-    title: 'Remove budget?',
-    description: `The ${formatMonth(budget.month)} limit is removed. Transactions are not affected.`,
-    confirmLabel: 'Remove',
+    title: t('budget.removeTitle'),
+    description: t('budget.removeDescription', { month: monthName(budget.month) }),
+    confirmLabel: t('budget.remove'),
     destructive: true,
   })
-  if (yes) await run(() => store.mutate((repo) => repo.deleteBudget(budget.id)), 'Budget removed')
+  if (yes) {
+    await run(() => store.mutate((repo) => repo.deleteBudget(budget.id)), t('budget.removed'))
+  }
 }
 
 const copy = () =>
@@ -146,12 +152,12 @@ const copy = () =>
       repo.copyBudgets(shiftMonth(month.value, -1), month.value),
     )
     if (!count) throw new DomainError('Every budget from last month is already here.')
-  }, 'Budgets copied')
+  }, t('budget.copied'))
 
 const menu = (budget: Budget) => [
-  { label: 'Edit', icon: 'i-lucide-pencil', onSelect: () => edit(budget) },
+  { label: t('ui.edit'), icon: 'i-lucide-pencil', onSelect: () => edit(budget) },
   {
-    label: 'Remove',
+    label: t('budget.remove'),
     icon: 'i-lucide-trash-2',
     color: 'error' as const,
     onSelect: () => remove(budget),
@@ -161,6 +167,7 @@ const menu = (budget: Budget) => [
 
 <template>
   <div class="space-y-4">
+    <HistoryAlert :message="historyError" @retry="loadHistory" />
     <PageToolbar>
       <MonthStepper v-model="month" />
       <template #actions>
@@ -171,25 +178,21 @@ const menu = (budget: Budget) => [
           icon="i-lucide-copy"
           :loading="pending"
           @click="copy"
-          >Copy last month</UButton
+          >{{ t('budget.copy') }}</UButton
         >
-        <UButton icon="i-lucide-plus" @click="edit(null)">New budget</UButton>
+        <UButton icon="i-lucide-plus" @click="edit(null)">{{ t('budget.new') }}</UButton>
       </template>
     </PageToolbar>
     <MissingRates :currencies="missing" :target="currency" />
 
-    <Panel
-      v-if="overall"
-      title="Overall budget"
-      description="Every expense in the month counts toward this limit."
-    >
+    <Panel v-if="overall" :title="t('budget.overall')" :description="t('budget.overallHint')">
       <template #actions>
         <UDropdownMenu :items="menu(overall.budget)" :content="{ align: 'end' }">
           <UButton
             icon="i-lucide-ellipsis"
             color="neutral"
             variant="ghost"
-            aria-label="Overall budget actions"
+            :aria-label="t('budget.overallActions')"
           />
         </UDropdownMenu>
       </template>
@@ -197,9 +200,9 @@ const menu = (budget: Budget) => [
         class="display-figure text-4xl font-semibold"
         :class="overall.status === 'exceeded' ? 'text-negative' : 'text-highlighted'"
       >
-        {{ formatMoney(overall.remaining.replace('-', ''), overall.budget.currency) }}
+        {{ money(overall.remaining.replace('-', ''), overall.budget.currency) }}
         <span class="text-base font-normal tracking-normal text-muted">{{
-          overall.status === 'exceeded' ? 'over budget' : 'remaining'
+          t(overall.status === 'exceeded' ? 'budget.overBudget' : 'budget.remaining')
         }}</span>
       </p>
       <BudgetRow :progress="overall" compact class="mt-4" />
@@ -208,27 +211,23 @@ const menu = (budget: Budget) => [
       <EmptyState
         compact
         icon="i-lucide-gauge"
-        :title="`No overall budget for ${formatMonth(month)}`"
-        :description="
-          data.preferences.defaultMonthlyBudget
-            ? 'Start from your usual monthly amount.'
-            : 'Set one limit for all spending this month.'
-        "
+        :title="t('budget.noOverall', { month: monthName(month) })"
+        :description="t(data.preferences.defaultMonthlyBudget ? 'budget.usual' : 'budget.setOne')"
       >
-        <UButton color="neutral" variant="outline" @click="edit(null, null)"
-          >Set overall budget</UButton
-        >
+        <UButton color="neutral" variant="outline" @click="edit(null, null)">{{
+          t('budget.setOverall')
+        }}</UButton>
       </EmptyState>
     </div>
 
-    <div class="grid items-start gap-4 xl:grid-cols-3">
-      <Panel title="Category budgets" flush class="xl:col-span-2">
+    <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+      <Panel :title="t('budget.byCategory')" flush class="xl:col-span-2">
         <EmptyState
           v-if="!categories.length"
           compact
           icon="i-lucide-shapes"
-          title="No category budgets"
-          description="Give the categories that matter their own limit."
+          :title="t('budget.noCategories')"
+          :description="t('budget.noCategoriesHint')"
         />
         <ul v-else class="divide-y divide-muted border-t border-muted">
           <li v-for="item in categories" :key="item.budget.id" class="px-5 py-3.5">
@@ -238,16 +237,20 @@ const menu = (budget: Budget) => [
                   icon="i-lucide-ellipsis"
                   color="neutral"
                   variant="ghost"
-                  :aria-label="`Actions for ${categoriesById.get(item.budget.categoryId!)?.name} budget`"
+                  :aria-label="
+                    t('budget.actionsFor', {
+                      name: categoryName(categoriesById.get(item.budget.categoryId!)),
+                    })
+                  "
                 />
               </UDropdownMenu>
             </BudgetRow>
           </li>
         </ul>
       </Panel>
-      <Panel title="Without a budget" description="Spending not covered by a category limit">
+      <Panel :title="t('budget.without')" :description="t('budget.withoutHint')">
         <p v-if="!unbudgeted.length" class="text-[13px] text-muted">
-          All spending this month has a category budget.
+          {{ t('budget.allCovered') }}
         </p>
         <ul v-else class="divide-y divide-muted">
           <li
@@ -262,7 +265,7 @@ const menu = (budget: Budget) => [
             />
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm text-highlighted">
-                {{ categoriesById.get(item.categoryId ?? '')?.name }}
+                {{ categoryName(categoriesById.get(item.categoryId ?? '')) }}
               </p>
               <p class="figure text-xs text-muted">{{ money(item.total) }}</p>
             </div>
@@ -272,26 +275,26 @@ const menu = (budget: Budget) => [
               color="neutral"
               variant="outline"
               @click="edit(null, item.categoryId)"
-              >Set budget</UButton
+              >{{ t('budget.set') }}</UButton
             >
           </li>
         </ul>
       </Panel>
     </div>
 
-    <Panel title="Budget history" description="Overall budget compared with spending, six months">
-      <div class="grid gap-5 lg:grid-cols-2">
+    <Panel :title="t('budget.history')" :description="t('budget.historyHint')">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ChartFrame
           :option="historyOption"
           :height="230"
           :empty="history.every((h) => !h.progress)"
-          label="Overall budget and spending by month"
-          :head="['Month', 'Spent', 'Budget']"
+          :label="t('budget.chartLabel')"
+          :head="[t('budget.month'), t('budget.spent'), t('budget.budget')]"
           :rows="
             history.map((h) => [
-              formatMonth(h.month),
-              h.progress ? formatMoney(h.progress.spent, h.progress.budget.currency) : '—',
-              h.progress ? formatMoney(h.progress.budget.amount, h.progress.budget.currency) : '—',
+              monthName(h.month),
+              h.progress ? money(h.progress.spent, h.progress.budget.currency) : '—',
+              h.progress ? money(h.progress.budget.amount, h.progress.budget.currency) : '—',
             ])
           "
         />
@@ -299,10 +302,10 @@ const menu = (budget: Budget) => [
           <table class="w-full text-sm">
             <thead class="text-left text-xs text-muted">
               <tr class="border-b border-default">
-                <th class="py-2 font-medium">Month</th>
-                <th class="text-right font-medium">Spent</th>
-                <th class="text-right font-medium">Budget</th>
-                <th class="ps-4 font-medium">Result</th>
+                <th class="py-2 font-medium">{{ t('budget.month') }}</th>
+                <th class="text-right font-medium">{{ t('budget.spent') }}</th>
+                <th class="text-right font-medium">{{ t('budget.budget') }}</th>
+                <th class="ps-4 font-medium">{{ t('budget.result') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-muted">
@@ -313,20 +316,16 @@ const menu = (budget: Budget) => [
                     class="cursor-pointer rounded hover:underline"
                     @click="month = row.month"
                   >
-                    {{ formatMonth(row.month, 'MMM yyyy') }}
+                    {{ monthName(row.month, 'MMM yyyy') }}
                   </button>
                 </th>
                 <td class="figure text-right">
-                  {{
-                    row.progress
-                      ? formatMoney(row.progress.spent, row.progress.budget.currency)
-                      : '—'
-                  }}
+                  {{ row.progress ? money(row.progress.spent, row.progress.budget.currency) : '—' }}
                 </td>
                 <td class="figure text-right text-muted">
                   {{
                     row.progress
-                      ? formatMoney(row.progress.budget.amount, row.progress.budget.currency)
+                      ? money(row.progress.budget.amount, row.progress.budget.currency)
                       : '—'
                   }}
                 </td>
@@ -334,7 +333,7 @@ const menu = (budget: Budget) => [
                   class="ps-4 text-xs font-medium"
                   :class="row.progress ? budgetView(row.progress.status).text : 'text-muted'"
                 >
-                  {{ row.progress ? BUDGET_STATUS_LABELS[row.progress.status] : 'No budget' }}
+                  {{ row.progress ? t(`budgetStatus.${row.progress.status}`) : t('budget.none') }}
                 </td>
               </tr>
             </tbody>
@@ -345,18 +344,18 @@ const menu = (budget: Budget) => [
 
     <FormDialog
       v-model:open="open"
-      :title="editing ? 'Edit budget' : 'New budget'"
-      :description="formatMonth(month)"
+      :title="t(editing ? 'budget.edit' : 'budget.new')"
+      :description="monthName(month)"
       :schema="budgetSchema"
       :state="form"
-      submit-label="Save budget"
+      :submit-label="t('budget.save')"
       :pending="pending"
       @submit="save"
     >
-      <UFormField label="Applies to" name="categoryId">
+      <UFormField :label="t('budget.appliesTo')" name="categoryId">
         <USelect v-model="categoryChoice" :items="categoryItems" :disabled="!!editing" />
       </UFormField>
-      <UFormField label="Monthly limit" name="amount">
+      <UFormField :label="t('budget.limit')" name="amount">
         <MoneyInput v-model="form.amount" :currency="form.currency" large autofocus />
       </UFormField>
     </FormDialog>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Confirming your email' })
+const { t } = useLanguage()
+useHead({ title: () => t('auth.confirming') })
 
 const link = useAuthLink()
 const { leaveDemo } = useAppMode()
@@ -13,14 +14,13 @@ watch(link, async (state) => {
 </script>
 
 <template>
-  <AuthCard :title="link === 'invalid' ? 'Sign in to continue' : 'Confirming your email'">
+  <AuthCard :title="t(link === 'invalid' ? 'auth.toContinue' : 'auth.confirming')">
     <SetupNotice v-if="link === 'unconfigured'" />
     <template v-else-if="link === 'invalid'">
       <p class="text-sm text-muted">
-        We could not sign you in automatically. If the link opened in a different browser, your
-        email may already be confirmed.
+        {{ t('auth.confirmFailed') }}
       </p>
-      <UButton to="/login" block class="mt-5">Go to sign in</UButton>
+      <UButton to="/login" block class="mt-5">{{ t('auth.goToSignIn') }}</UButton>
     </template>
     <div v-else role="status">
       <LoadingRows :rows="2" />

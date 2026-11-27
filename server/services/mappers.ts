@@ -21,7 +21,7 @@ export const COLUMNS = {
   contributions: 'id,goal_id,kind,amount::text,date,note',
   recurring:
     'id,name,type,amount::text,account_id,category_id,frequency,interval_count,start_date,end_date,next_date,status,is_subscription,notes',
-  rates: 'id,base,quote,rate::text',
+  rates: 'id,base,quote,rate::text,effective_date',
 } as const
 
 /** Database rows are constrained by CHECKs, so they are narrowed here in one place. */
@@ -123,4 +123,5 @@ export const toRate = (r: Row): ExchangeRate => ({
   base: as(r.base),
   quote: as(r.quote),
   rate: trimDecimal(r.rate),
+  effectiveDate: as(r.effective_date),
 })

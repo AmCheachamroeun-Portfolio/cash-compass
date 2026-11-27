@@ -8,6 +8,7 @@ import { toWorkspace } from '#shared/demo/engine'
 import { createDemoState } from '#shared/demo/seed'
 
 /** The real interface components, fed with the same fictional data as the demo. */
+const { t } = useLanguage()
 const today = todayISO()
 const state = createDemoState(today)
 const workspace = toWorkspace(state)
@@ -37,7 +38,7 @@ const budgets = workspace.budgets
 const goals = workspace.goals
   .map((g) => goalProgress(g, workspace.contributions, today))
   .slice(0, 3)
-const recent = sortTransactions(state.transactions.filter((t) => t.date <= today)).slice(0, 5)
+const recent = sortTransactions(state.transactions.filter((item) => item.date <= today)).slice(0, 5)
 </script>
 
 <template>
@@ -49,18 +50,22 @@ const recent = sortTransactions(state.transactions.filter((t) => t.date <= today
     >
       <div class="flex items-center gap-2.5">
         <AppLogo compact class="h-6" />
-        <p class="text-sm font-semibold text-highlighted">Overview</p>
+        <p class="text-sm font-semibold text-highlighted">{{ t('nav.overview') }}</p>
       </div>
-      <p class="text-xs text-muted">Fictional sample data</p>
+      <p class="text-xs text-muted">{{ t('landing.sample') }}</p>
     </div>
-    <div class="grid gap-3 p-3 sm:p-4 lg:grid-cols-5">
+    <div class="grid grid-cols-1 gap-3 p-3 sm:p-4 lg:grid-cols-5">
       <div class="panel p-5 lg:col-span-3">
         <BalanceSummary :worth="worth" :history="history" :currency="currency" :height="200" />
       </div>
-      <Panel title="Spending" description="Last 30 days" class="lg:col-span-2">
+      <Panel
+        :title="t('landing.spending')"
+        :description="t('schedule.next30')"
+        class="lg:col-span-2"
+      >
         <SpendingList :totals="spending" :categories="categories" :currency="currency" :limit="5" />
       </Panel>
-      <Panel title="Recent transactions" flush class="lg:col-span-3">
+      <Panel :title="t('overview.recent')" flush class="lg:col-span-3">
         <ul class="divide-y divide-muted border-t border-muted">
           <li v-for="item in recent" :key="item.id">
             <TransactionRow
@@ -73,7 +78,7 @@ const recent = sortTransactions(state.transactions.filter((t) => t.date <= today
         </ul>
       </Panel>
       <div class="space-y-3 lg:col-span-2">
-        <Panel title="Budgets">
+        <Panel :title="t('overview.budgets')">
           <div class="space-y-3.5">
             <BudgetRow
               v-for="item in budgets"
@@ -84,7 +89,7 @@ const recent = sortTransactions(state.transactions.filter((t) => t.date <= today
             />
           </div>
         </Panel>
-        <Panel title="Savings goals">
+        <Panel :title="t('overview.goals')">
           <div class="space-y-3.5">
             <GoalRow v-for="item in goals" :key="item.goal.id" :progress="item" />
           </div>

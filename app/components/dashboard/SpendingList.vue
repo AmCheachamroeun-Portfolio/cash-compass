@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { categoryLabel } from '#shared/finance/categories'
 import type { CategoryTotal } from '#shared/finance/ledger'
 import { formatMoney } from '#shared/finance/money'
 import type { Category, CurrencyCode } from '#shared/types/domain'
@@ -12,12 +13,13 @@ const props = withDefaults(
   }>(),
   { limit: 6 },
 )
+const { t, locale } = useLanguage()
 const rows = computed(() =>
   props.totals.slice(0, props.limit).map((item) => {
     const category = props.categories.get(item.categoryId ?? '')
     return {
       ...item,
-      name: category?.name ?? 'Uncategorised',
+      name: category ? categoryLabel(category, t) : t('term.uncategorised'),
       icon: category?.icon ?? 'shapes',
       color: category?.color ?? ('stone' as const),
     }
@@ -31,7 +33,7 @@ const hidden = computed(() => props.totals.length - rows.value.length)
     v-if="!rows.length"
     compact
     icon="i-lucide-chart-pie"
-    title="No spending in this period"
+    :title="t('overview.noSpending')"
   />
   <ol v-else class="space-y-3.5">
     <li v-for="row in rows" :key="row.categoryId ?? 'none'" class="flex items-center gap-3">
@@ -40,7 +42,9 @@ const hidden = computed(() => props.totals.length - rows.value.length)
         <div class="flex items-baseline justify-between gap-3 text-[13px]">
           <span class="truncate text-highlighted">{{ row.name }}</span>
           <span class="figure shrink-0">
-            <span class="font-medium text-highlighted">{{ formatMoney(row.total, currency) }}</span>
+            <span class="font-medium text-highlighted">{{
+              formatMoney(row.total, currency, { locale })
+            }}</span>
             <span class="ms-2 inline-block w-9 text-right text-muted"
               >{{ Math.round(row.share * 100) }}%</span
             >
@@ -58,7 +62,7 @@ const hidden = computed(() => props.totals.length - rows.value.length)
       </div>
     </li>
     <li v-if="hidden > 0" class="text-xs text-muted">
-      {{ hidden }} smaller categor{{ hidden === 1 ? 'y' : 'ies' }} not shown
+      {{ t('overview.smaller', { count: hidden }) }}
     </li>
   </ol>
 </template>

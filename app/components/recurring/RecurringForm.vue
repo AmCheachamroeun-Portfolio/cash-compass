@@ -7,7 +7,8 @@ import type { RecurringRule } from '#shared/types/domain'
 
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ rule: RecurringRule | null; subscription?: boolean }>()
-const { store, data, activeAccounts, accountsById } = useWorkspace()
+const { store, data, activeAccounts, accountsById, categoryName } = useWorkspace()
+const { t } = useLanguage()
 const { pending, run } = useAction()
 
 const form = reactive({
@@ -38,14 +39,10 @@ const accountItems = computed(() =>
 const categoryItems = computed(() =>
   data.value.categories
     .filter((c) => c.kind === form.type && (!c.archivedAt || c.id === form.categoryId))
-    .map((c) => ({ value: c.id, label: c.name })),
+    .map((c) => ({ value: c.id, label: categoryName(c)! })),
 )
-const frequencyItems = FREQUENCIES.map((value) => ({
-  value,
-  label: value.charAt(0).toUpperCase() + value.slice(1),
-}))
-const unit = computed(
-  () => ({ daily: 'days', weekly: 'weeks', monthly: 'months', yearly: 'years' })[form.frequency],
+const frequencyItems = computed(() =>
+  FREQUENCIES.map((value) => ({ value, label: t(`frequency.${value}`) })),
 )
 
 /** Warn before a past start date creates history. */
@@ -74,7 +71,7 @@ async function save(input: RecurringInput) {
       await store.mutate((repo) => repo.saveRecurring(input, props.rule?.id))
       await store.recordDuePayments()
     },
-    props.rule ? 'Schedule updated' : 'Schedule created',
+    t(props.rule ? 'schedule.updated' : 'schedule.created'),
   )
   if (done) open.value = false
 }
@@ -83,10 +80,10 @@ async function save(input: RecurringInput) {
 <template>
   <FormDialog
     v-model:open="open"
-    :title="rule ? 'Edit schedule' : 'New recurring transaction'"
+    :title="t(rule ? 'schedule.edit' : 'schedule.newTitle')"
     :schema="recurringSchema"
     :state="form"
-    :submit-label="rule ? 'Save changes' : 'Create schedule'"
+    :submit-label="t(rule ? 'ui.saveChanges' : 'schedule.create')"
     :pending="pending"
     @submit="save"
   >
@@ -101,53 +98,60 @@ async function save(input: RecurringInput) {
         class="flex-1"
         @click="form.type = type"
       >
-        {{ type === 'expense' ? 'Payment' : 'Income' }}
+        {{ t(type === 'expense' ? 'schedule.payment' : 'schedule.income') }}
       </UButton>
     </UFieldGroup>
-    <UFormField label="Name" name="name">
+    <UFormField :label="t('schedule.name')" name="name">
       <UInput
         v-model="form.name"
         :maxlength="120"
-        placeholder="Rent, salary, streaming"
+        :placeholder="t('schedule.namePlaceholder')"
         autofocus
       />
     </UFormField>
-    <UFormField label="Amount" name="amount">
+    <UFormField :label="t('schedule.amount')" name="amount">
       <MoneyInput
         v-model="form.amount"
         :currency="accountsById.get(form.accountId ?? '')?.currency"
       />
     </UFormField>
     <div class="grid gap-4 sm:grid-cols-2">
-      <UFormField label="Account" name="accountId">
-        <USelect v-model="form.accountId" :items="accountItems" placeholder="Choose" />
+      <UFormField :label="t('schedule.account')" name="accountId">
+        <USelect
+          v-model="form.accountId"
+          :items="accountItems"
+          :placeholder="t('schedule.choose')"
+        />
       </UFormField>
-      <UFormField label="Category" name="categoryId">
-        <USelect v-model="form.categoryId" :items="categoryItems" placeholder="Choose" />
+      <UFormField :label="t('schedule.category')" name="categoryId">
+        <USelect
+          v-model="form.categoryId"
+          :items="categoryItems"
+          :placeholder="t('schedule.choose')"
+        />
       </UFormField>
-      <UFormField label="Repeats" name="frequency">
+      <UFormField :label="t('schedule.repeats')" name="frequency">
         <USelect v-model="form.frequency" :items="frequencyItems" />
       </UFormField>
-      <UFormField :label="`Every how many ${unit}`" name="interval">
+      <UFormField :label="t(`schedule.everyHowMany.${form.frequency}`)" name="interval">
         <UInput v-model.number="form.interval" type="number" min="1" max="52" />
       </UFormField>
-      <UFormField label="First date" name="startDate">
+      <UFormField :label="t('schedule.first')" name="startDate">
         <UInput v-model="form.startDate" type="date" />
       </UFormField>
-      <UFormField label="End date" name="endDate" help="Optional">
+      <UFormField :label="t('schedule.end')" name="endDate" :help="t('schedule.optional')">
         <UInput v-model="form.endDate" type="date" />
       </UFormField>
     </div>
     <p v-if="backfill" role="status" class="rounded-md bg-elevated px-3 py-2 text-[13px]">
-      {{ backfill }} occurrence{{ backfill === 1 ? '' : 's' }} dated up to today will be recorded
-      now.
+      {{ t('schedule.backfill', { count: backfill }) }}
     </p>
     <UCheckbox
       v-if="form.type === 'expense'"
       v-model="form.isSubscription"
-      label="This is a subscription"
+      :label="t('schedule.isSubscription')"
     />
-    <UFormField label="Notes" name="notes">
+    <UFormField :label="t('schedule.notes')" name="notes">
       <UTextarea v-model="form.notes" :rows="2" :maxlength="1000" />
     </UFormField>
   </FormDialog>

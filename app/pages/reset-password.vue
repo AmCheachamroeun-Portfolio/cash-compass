@@ -3,7 +3,9 @@ import type { z } from 'zod'
 import { resetSchema } from '#shared/schemas'
 
 definePageMeta({ layout: 'auth' })
-useHead({ title: 'Choose a new password' })
+const { t } = useLanguage()
+const { localized } = useErrorText()
+useHead({ title: () => t('auth.chooseTitle') })
 
 const link = useAuthLink()
 const client = useSupabaseClient()
@@ -19,7 +21,7 @@ async function submit(event: { data: z.output<typeof resetSchema> }) {
   try {
     const { error } = await client.auth.updateUser({ password: event.data.password })
     if (error) throw error
-    toast.add({ title: 'Password updated', icon: 'i-lucide-check', color: 'neutral' })
+    toast.add({ title: t('auth.updated'), icon: 'i-lucide-check', color: 'neutral' })
     leaveDemo()
     await navigateTo('/app')
   } catch (error) {
@@ -31,29 +33,30 @@ async function submit(event: { data: z.output<typeof resetSchema> }) {
 </script>
 
 <template>
-  <AuthCard title="Choose a new password">
+  <AuthCard :title="t('auth.chooseTitle')">
     <SetupNotice v-if="link === 'unconfigured'" />
     <LoadingRows v-else-if="link === 'checking'" :rows="2" />
     <template v-else-if="link === 'invalid'">
       <p class="text-sm text-muted">
-        This reset link is invalid or has expired. Request a new one and open it in the same
-        browser.
+        {{ t('auth.linkInvalid') }}
       </p>
-      <UButton to="/forgot-password" block class="mt-5">Request a new link</UButton>
+      <UButton to="/forgot-password" block class="mt-5">{{ t('auth.requestLink') }}</UButton>
     </template>
-    <UForm v-else :schema="resetSchema" :state="state" class="space-y-4" @submit="submit">
+    <UForm
+      v-else
+      :schema="localized(resetSchema)"
+      :state="state"
+      class="space-y-4"
+      @submit="submit"
+    >
       <AuthMessage :message="message" />
-      <UFormField
-        label="New password"
-        name="password"
-        help="At least 8 characters, with a letter and a number."
-      >
+      <UFormField :label="t('auth.newPassword')" name="password" :help="t('auth.passwordHint')">
         <PasswordInput v-model="state.password" autocomplete="new-password" />
       </UFormField>
-      <UFormField label="Repeat new password" name="confirm">
+      <UFormField :label="t('auth.repeatPassword')" name="confirm">
         <PasswordInput v-model="state.confirm" autocomplete="new-password" />
       </UFormField>
-      <UButton type="submit" block size="lg" :loading="pending">Update password</UButton>
+      <UButton type="submit" block size="lg" :loading="pending">{{ t('auth.update') }}</UButton>
     </UForm>
   </AuthCard>
 </template>

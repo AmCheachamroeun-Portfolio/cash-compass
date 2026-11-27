@@ -1,4 +1,6 @@
 const limit = createRateLimiter()
+// Comfortably above the largest legitimate request: a 4 MB receipt or a full import.
+const MAX_BODY_BYTES = 5 * 1024 * 1024
 const SENSITIVE = /^\/api\/(me|receipts|transactions\/(import|export)|onboarding)/
 
 export default defineEventHandler((event) => {
@@ -23,6 +25,14 @@ export default defineEventHandler((event) => {
     const crossSite = getRequestHeader(event, 'sec-fetch-site') === 'cross-site'
     if (crossSite || (origin && URL.parse(origin)?.host !== host)) {
       throw createError({ statusCode: 403, data: { message: 'Cross-origin request refused.' } })
+    }
+    // Refuse oversized bodies before any handler buffers them. A body sent without a
+    // declared length cannot be checked, and browsers always declare it here.
+    if (getRequestHeader(event, 'transfer-encoding')) {
+      throw createError({ statusCode: 411, data: { message: 'The request size is missing.' } })
+    }
+    if (Number(getRequestHeader(event, 'content-length') ?? 0) > MAX_BODY_BYTES) {
+      throw createError({ statusCode: 413, data: { message: 'That request is too large.' } })
     }
   }
 

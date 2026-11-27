@@ -24,7 +24,7 @@ defineProps<{
       >
         {{ item.value }}
       </dd>
-      <dd v-if="item.hint" class="mt-0.5 truncate text-xs text-muted" :title="item.hint">
+      <dd v-if="item.hint" class="mt-0.5 text-xs text-muted">
         {{ item.hint }}
       </dd>
     </div>

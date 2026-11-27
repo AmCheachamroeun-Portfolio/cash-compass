@@ -16,6 +16,11 @@ const props = withDefaults(
   { dateFormat: 'medium', height: 210 },
 )
 const theme = useChartTheme()
+const { t, language, locale } = useLanguage()
+const money = (amount: string, options: { signed?: boolean } = {}) =>
+  formatMoney(amount, props.currency, { locale: locale.value, ...options })
+const day = (value: string, variant: 'pattern' | 'short' = 'pattern') =>
+  formatDate(value, props.dateFormat, variant, language.value)
 // Long ranges are sampled monthly, so label them by month.
 const monthly = computed(() => {
   const [first, second] = props.history
@@ -23,9 +28,7 @@ const monthly = computed(() => {
 })
 const labels = computed(() =>
   props.history.map((p) =>
-    monthly.value
-      ? formatMonth(monthOf(p.date), 'MMM yy')
-      : formatDate(p.date, props.dateFormat, 'short'),
+    monthly.value ? formatMonth(monthOf(p.date), 'MMM yy', language.value) : day(p.date, 'short'),
   ),
 )
 const option = computed(() =>
@@ -35,14 +38,14 @@ const option = computed(() =>
     labels.value,
     [
       {
-        name: 'Net balance',
+        name: t('overview.netBalance'),
         color: theme.value.accent,
         data: props.history.map((p) => p.balance),
         type: 'line',
         area: true,
       },
     ],
-    { zeroBased: false },
+    { zeroBased: false, locale: locale.value },
   ),
 )
 const change = computed(() => {
@@ -50,15 +53,15 @@ const change = computed(() => {
   const last = props.history.at(-1)
   if (!first || !last || props.history.length < 2) return null
   const delta = subtractMoney(last.balance, first.balance)
-  return { delta, up: !delta.startsWith('-'), since: formatDate(first.date, props.dateFormat) }
+  return { delta, up: !delta.startsWith('-'), since: day(first.date) }
 })
 </script>
 
 <template>
   <div class="flex h-full flex-col">
-    <p class="text-[13px] text-muted">Net balance today</p>
+    <p class="text-[13px] text-muted">{{ t('overview.netToday') }}</p>
     <p class="display-figure mt-1 text-4xl font-semibold text-highlighted sm:text-[2.75rem]">
-      {{ formatMoney(worth.net, currency) }}
+      {{ money(worth.net) }}
     </p>
     <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
       <p
@@ -70,14 +73,16 @@ const change = computed(() => {
           :name="change.up ? 'i-lucide-arrow-up-right' : 'i-lucide-arrow-down-right'"
           class="size-4"
         />
-        {{ formatMoney(change.delta, currency, { signed: true }) }}
-        <span class="font-normal text-muted">since {{ change.since }}</span>
+        {{ money(change.delta, { signed: true }) }}
+        <span class="font-normal text-muted">{{
+          t('overview.since', { date: change.since })
+        }}</span>
       </p>
       <p class="figure text-muted">
-        Assets <span class="text-default">{{ formatMoney(worth.assets, currency) }}</span>
+        {{ t('overview.assets') }} <span class="text-default">{{ money(worth.assets) }}</span>
       </p>
       <p class="figure text-muted">
-        Owed <span class="text-default">{{ formatMoney(worth.liabilities, currency) }}</span>
+        {{ t('overview.owed') }} <span class="text-default">{{ money(worth.liabilities) }}</span>
       </p>
     </div>
     <ChartFrame
@@ -85,9 +90,9 @@ const change = computed(() => {
       :option="option"
       :height="height"
       :empty="history.length < 2"
-      label="Net balance over the selected period"
-      :head="['Date', 'Balance']"
-      :rows="history.map((p) => [formatDate(p.date, dateFormat), formatMoney(p.balance, currency)])"
+      :label="t('overview.netChart')"
+      :head="[t('analysis.date'), t('analysis.balance')]"
+      :rows="history.map((p) => [day(p.date), money(p.balance)])"
     />
   </div>
 </template>
