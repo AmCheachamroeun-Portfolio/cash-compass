@@ -22,7 +22,7 @@ sign-up and no configuration, or connect your own Supabase project for real acco
 > **Upgrading an existing database?** Apply migrations `000600`, `000700` and `000800` **before**
 > running this version in account mode. See [Upgrading](#upgrading-an-existing-database).
 
-![Overview in light mode](docs/screenshots/overview-light.png)
+![CashCompass: the overview on a computer and a phone](docs/portfolio/covers/cashcompass-cover.png)
 
 ## Contents
 
@@ -442,7 +442,7 @@ supabase/         migrations and optional seed
 .github/          daily Supabase health check
 tests/            unit tests and database checks
 public/           icons, manifest, service worker, offline page
-docs/screenshots/
+docs/portfolio/   screenshots, covers, demo media and PORTFOLIO.md
 ```
 
 ## Database
@@ -603,51 +603,50 @@ node --env-file=.env .output/server/index.mjs
 
 ## Screenshots
 
-All captured from the running app in demo mode. Every name and amount is fictional.
+All captured from the running app in demo mode. Every name and amount is fictional. The exported PDF
+image shows real report pages laid out on a plain background.
 
-| Light                                                     | Dark                                                    |
-| --------------------------------------------------------- | ------------------------------------------------------- |
-| ![Overview, light](docs/screenshots/overview-light.png)   | ![Overview, dark](docs/screenshots/overview-dark.png)   |
-| ![Forecast, light](docs/screenshots/forecast-light.png)   | ![Forecast, dark](docs/screenshots/forecast-dark.png)   |
-| ![Analytics, light](docs/screenshots/analytics-light.png) | ![Analytics, dark](docs/screenshots/analytics-dark.png) |
+![Short demo: balance chart, adding a transaction and the forecast](docs/portfolio/demo/cashcompass-demo.gif)
 
-| Calendar                                         | Reports                                        |
-| ------------------------------------------------ | ---------------------------------------------- |
-| ![Calendar](docs/screenshots/calendar-light.png) | ![Reports](docs/screenshots/reports-light.png) |
+[Watch the full demo video](docs/portfolio/demo/cashcompass-demo.mp4) (39 seconds, no sound). Covers,
+originals and notes for a portfolio site are in [`docs/portfolio/`](docs/portfolio/PORTFOLIO.md).
 
-| Transactions                                             | Accounts                                         |
-| -------------------------------------------------------- | ------------------------------------------------ |
-| ![Transactions](docs/screenshots/transactions-light.png) | ![Accounts](docs/screenshots/accounts-light.png) |
+![Landing page](docs/portfolio/screenshots/01-landing-page.webp)
 
-| Budgets                                        | Savings goals                                      |
-| ---------------------------------------------- | -------------------------------------------------- |
-| ![Budgets](docs/screenshots/budgets-light.png) | ![Savings goals](docs/screenshots/goals-light.png) |
+| Overview, light                                                  | Overview, dark                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![Overview, light](docs/portfolio/screenshots/02-dashboard.webp) | ![Overview, dark](docs/portfolio/screenshots/13-dark-dashboard.webp) |
 
-| Recurring payments                                 | Notifications                                              |
-| -------------------------------------------------- | ---------------------------------------------------------- |
-| ![Recurring](docs/screenshots/recurring-light.png) | ![Notifications](docs/screenshots/notifications-light.png) |
+| Transactions                                                     | Accounts                                                 |
+| ---------------------------------------------------------------- | -------------------------------------------------------- |
+| ![Transactions](docs/portfolio/screenshots/03-transactions.webp) | ![Accounts](docs/portfolio/screenshots/04-accounts.webp) |
 
-![Landing page](docs/screenshots/landing-light.png)
+| Budgets                                                | Savings goals                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| ![Budgets](docs/portfolio/screenshots/05-budgets.webp) | ![Savings goals](docs/portfolio/screenshots/06-savings-goals.webp) |
 
-### Khmer
+| Analytics                                                  | Recurring payments                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![Analytics](docs/portfolio/screenshots/07-analytics.webp) | ![Recurring payments](docs/portfolio/screenshots/08-recurring-payments.webp) |
 
-| Overview                                                     | Overview, dark                                                    |
-| ------------------------------------------------------------ | ----------------------------------------------------------------- |
-| ![Overview in Khmer](docs/screenshots/overview-km-light.png) | ![Overview in Khmer, dark](docs/screenshots/overview-km-dark.png) |
+| Cash flow forecast                                                           | Financial calendar                                                           |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![Cash flow forecast](docs/portfolio/screenshots/09-cash-flow-forecast.webp) | ![Financial calendar](docs/portfolio/screenshots/10-financial-calendar.webp) |
 
-| Calendar                                                     | Reports                                                    |
-| ------------------------------------------------------------ | ---------------------------------------------------------- |
-| ![Calendar in Khmer](docs/screenshots/calendar-km-light.png) | ![Reports in Khmer](docs/screenshots/reports-km-light.png) |
+| Financial reports                                                          | Exported PDF pages                                                   |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| ![Financial reports](docs/portfolio/screenshots/11-financial-reports.webp) | ![Exported PDF pages](docs/portfolio/screenshots/15-pdf-export.webp) |
 
-![Landing page in Khmer](docs/screenshots/landing-km-light.png)
+| Notifications                                                      | Overview in Khmer                                                        |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| ![Notifications](docs/portfolio/screenshots/12-notifications.webp) | ![Overview in Khmer](docs/portfolio/screenshots/14-khmer-dashboard.webp) |
 
 ### Mobile
 
 <p>
-  <img src="docs/screenshots/overview-mobile.png" alt="Overview on a phone" width="240">
-  <img src="docs/screenshots/transactions-mobile.png" alt="Transactions on a phone" width="240">
-  <img src="docs/screenshots/calendar-mobile.png" alt="Calendar on a phone" width="240">
-  <img src="docs/screenshots/forecast-mobile.png" alt="Forecast on a phone" width="240">
-  <img src="docs/screenshots/overview-mobile-km-dark.png" alt="Overview in Khmer on a phone, dark" width="240">
-  <img src="docs/screenshots/budgets-mobile-km-dark.png" alt="Budgets in Khmer on a phone, dark" width="240">
+  <img src="docs/portfolio/mobile/01-mobile-home.png" alt="Landing page on a phone" width="190">
+  <img src="docs/portfolio/mobile/02-mobile-dashboard.png" alt="Overview on a phone" width="190">
+  <img src="docs/portfolio/mobile/03-mobile-transactions.png" alt="Transactions on a phone" width="190">
+  <img src="docs/portfolio/mobile/04-mobile-budgets.png" alt="Budgets on a phone" width="190">
+  <img src="docs/portfolio/mobile/05-mobile-calendar.png" alt="Calendar on a phone" width="190">
 </p>

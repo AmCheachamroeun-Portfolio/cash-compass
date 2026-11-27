@@ -60,7 +60,7 @@ const recent = sortTransactions(state.transactions.filter((item) => item.date <=
       </div>
       <Panel
         :title="t('landing.spending')"
-        :description="t('schedule.next30')"
+        :description="t('landing.last30')"
         class="lg:col-span-2"
       >
         <SpendingList :totals="spending" :categories="categories" :currency="currency" :limit="5" />
