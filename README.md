@@ -23,7 +23,8 @@ no sign-up and no configuration, or connect your own Supabase project for real a
 ## Contents
 
 [Features](#features) · [Stack](#stack) · [Quick start](#quick-start) ·
-[Demo mode](#demo-mode) · [Supabase setup](#supabase-setup) · [Architecture](#architecture) ·
+[Demo mode](#demo-mode) · [Supabase setup](#supabase-setup) · [Health check](#automated-health-check) ·
+[Architecture](#architecture) ·
 [Project structure](#project-structure) · [Database](#database) · [Security](#security) ·
 [Testing](#testing) · [Deploying later](#deploying-later) · [Limitations](#known-limitations) ·
 [Screenshots](#screenshots)
@@ -193,6 +194,108 @@ npx supabase gen types typescript --linked > shared/types/database.types.ts
 
 The checked-in file types money columns as `string`. Compare after regenerating.
 
+## Automated health check
+
+Supabase [pauses Free plan projects that show low activity over seven days](https://supabase.com/docs/guides/platform/free-project-pausing).
+To reduce that risk, a GitHub Actions workflow reads one record from your database once a day. It
+runs on GitHub, so it needs neither the app nor a Vercel deployment, and it installs nothing.
+
+| Part                                                                                                          | File                                                  |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A `health_check` table holding the single value `id = 1`. Anonymous requests can read it and cannot change it | `supabase/migrations/20261127000500_health_check.sql` |
+| A scheduled job that sends one `GET` request with `curl` and fails if the record is not returned              | `.github/workflows/supabase-keep-alive.yml`           |
+
+It runs at `0 0 * * *`: 00:00 UTC, 07:00 in Cambodia.
+
+### 1. Apply the SQL migration
+
+Use the same method as for the [other migrations](#2-apply-the-database-migrations):
+
+- **Supabase CLI:** `npx supabase db push`
+- **SQL editor:** paste the contents of `supabase/migrations/20261127000500_health_check.sql` and
+  run it. It is safe to run again.
+
+### 2. Add the GitHub secrets
+
+In the repository, open **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret         | Value                                                 |
+| -------------- | ----------------------------------------------------- |
+| `SUPABASE_URL` | Your project URL, `https://<project-ref>.supabase.co` |
+| `SUPABASE_KEY` | The **publishable** key, or the legacy **anon** key   |
+
+These are the same values as `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_PUBLIC_SUPABASE_KEY`, under
+shorter names. GitHub does not read your local `.env`. Never use a secret or `service_role` key; the
+workflow refuses them.
+
+### 3. Enable GitHub Actions
+
+1. Commit and push both files to the **default branch**. Schedules run only from that branch.
+2. Open **Settings → Actions → General** and check that Actions are allowed. For a repository in an
+   organization, the organization's Actions settings must allow it too.
+3. If the **Actions** tab asks you to enable workflows, as it does in a fork, enable them.
+
+The workflow names no account or repository, so it works under a personal account or an
+organization. Secrets do not move with a repository you recreate elsewhere; add them again.
+
+### 4. Run it the first time
+
+Open **Actions → Supabase keep-alive → Run workflow**, choose the default branch and confirm. A
+successful run is green and its summary reads **Passed**.
+
+With the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh workflow run supabase-keep-alive.yml
+gh run list --workflow supabase-keep-alive.yml
+```
+
+### 5. Verify scheduled runs
+
+After the next 00:00 UTC, the workflow's run list should contain a green run triggered by
+**schedule**. It may start late. GitHub sends notifications about scheduled runs to the user who
+last changed the `cron` line, according to that user's notification settings. Check the list now and
+then, because a run that never starts produces no failure.
+
+### Troubleshooting
+
+| Message or symptom                                            | What to do                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `missing repository secret(s)`                                | Add the named secrets, with exactly those names                                                      |
+| `SUPABASE_URL must be your project URL`                       | Use the `https://` project address, not a placeholder or dashboard link                              |
+| `SUPABASE_KEY is still the placeholder` or `a privileged key` | Use the publishable or anon key                                                                      |
+| `curl exit code 6`                                            | The host was not found. Check the URL and that the project still exists                              |
+| `curl exit code 28`, or another code                          | Network problem or no answer in time. Check the project, then run the workflow again                 |
+| `HTTP 401` or `403`                                           | Check the key belongs to this project. With code `42501`, run the migration                          |
+| `HTTP 404`, often code `PGRST205`                             | The table is not visible. Run the migration and check the URL. Just after creating it, wait a minute |
+| `HTTP 200, but the health_check record was not returned`      | Run the migration again to restore the row and its read policy                                       |
+| `HTTP 540`                                                    | The project is paused. Resume it in the Supabase dashboard, then run the workflow                    |
+| `HTTP 402` or another `5xx`                                   | Check the project dashboard and [status.supabase.com](https://status.supabase.com)                   |
+| The workflow is not listed, or never runs                     | Check it is on the default branch, and that Actions and the workflow are enabled                     |
+
+### Usage
+
+- About 30 scheduled requests a month (one a day), plus any manual runs.
+- Each request reads one tiny row and writes nothing. The response body is about 10 bytes, so
+  database load and bandwidth are negligible.
+- Standard runners are free for public repositories. A private repository uses its plan's included
+  Actions minutes, so allow for about one minute per run.
+
+### Health check limitations
+
+- **It does not guarantee the project stays active.** Supabase says that, typically,
+  [a few user requests each day](https://supabase.com/docs/guides/platform/free-project-pausing)
+  over the previous week is enough. This sends one. If Supabase emails a pause warning, open the
+  project in the dashboard, and consider a more frequent schedule such as `0 0,8,16 * * *`.
+- GitHub may disable scheduled workflows in a **public** repository after 60 days without
+  repository activity. Re-enable the workflow in the **Actions** tab.
+- Scheduled runs can be delayed or occasionally missed. A failed check is not retried until the
+  next day.
+- It cannot resume a project that is already paused. The check fails, and you may need to restore
+  the project manually in the dashboard.
+- The `health_check` row is public to anyone holding the publishable key. It contains nothing
+  private.
+
 ## Architecture
 
 ```text
@@ -241,6 +344,7 @@ shared/
   schemas/        Zod schemas
   types/          domain and database types
 supabase/         migrations and optional seed
+.github/          daily Supabase health check
 tests/            unit tests and database checks
 public/brand/     logo and icons
 docs/screenshots/
@@ -248,18 +352,19 @@ docs/screenshots/
 
 ## Database
 
-| Table                                    | Holds                                                  |
-| ---------------------------------------- | ------------------------------------------------------ |
-| `profiles`                               | Display name and onboarding state, one per user        |
-| `user_preferences`                       | Reporting currency, theme, date format, default budget |
-| `accounts`                               | Accounts and opening balances                          |
-| `categories`                             | Income and expense categories                          |
-| `transactions`                           | Income, expenses and the sending side of transfers     |
-| `transfers`                              | The receiving account and amount of a transfer         |
-| `budgets`                                | Monthly limits, overall or per category                |
-| `savings_goals`, `savings_contributions` | Goals and their allocation history                     |
-| `recurring_transactions`                 | Schedules                                              |
-| `exchange_rates`                         | One manual rate per currency pair                      |
+| Table                                    | Holds                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| `profiles`                               | Display name and onboarding state, one per user                     |
+| `user_preferences`                       | Reporting currency, theme, date format, default budget              |
+| `accounts`                               | Accounts and opening balances                                       |
+| `categories`                             | Income and expense categories                                       |
+| `transactions`                           | Income, expenses and the sending side of transfers                  |
+| `transfers`                              | The receiving account and amount of a transfer                      |
+| `budgets`                                | Monthly limits, overall or per category                             |
+| `savings_goals`, `savings_contributions` | Goals and their allocation history                                  |
+| `recurring_transactions`                 | Schedules                                                           |
+| `exchange_rates`                         | One manual rate per currency pair                                   |
+| `health_check`                           | One static value read by the daily health check; holds no user data |
 
 Views `account_balances` and `transaction_feed` run with the caller's permissions.
 
@@ -282,7 +387,8 @@ it server-only, protect the route with its own secret, and limit that key to thi
 
 ## Security
 
-- Row Level Security is enabled on every table; anonymous visitors have no access.
+- Row Level Security is enabled on every table. Anonymous visitors can read only the single
+  `health_check` value used by the [health check](#automated-health-check), and nothing else.
 - Requests use the signed-in user's own Supabase client, so the database enforces ownership. No
   service-role key exists in the project.
 - The user's identity comes from the verified session, never from the request body.
@@ -320,14 +426,15 @@ the database.
 
 ### What is verified
 
-| Checked locally                                                         | Needs your Supabase project                            |
-| ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| Type check, lint and formatting                                         | Registration, confirmation, sign-in and password reset |
-| Unit tests                                                              | Sessions and protected pages with a real user          |
-| Migrations, ownership isolation and integrity rules on plain PostgreSQL | Migrations on Supabase itself                          |
-| Production build and security headers                                   | Every account-mode API request, end to end             |
-| Demo workflows, desktop and mobile layouts, both themes, in Chrome      | Receipt upload, viewing and removal in Storage         |
-| API answers `503` when unconfigured                                     | Account deletion and email delivery                    |
+| Checked locally                                                          | Needs your Supabase project                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Type check, lint and formatting                                          | Registration, confirmation, sign-in and password reset  |
+| Unit tests                                                               | Sessions and protected pages with a real user           |
+| Migrations, ownership isolation and integrity rules on plain PostgreSQL  | Migrations on Supabase itself                           |
+| Production build and security headers                                    | Every account-mode API request, end to end              |
+| Demo workflows, desktop and mobile layouts, both themes, in Chrome       | Receipt upload, viewing and removal in Storage          |
+| API answers `503` when unconfigured                                      | Account deletion and email delivery                     |
+| Health-check migration, and its workflow script against a local stand-in | The health check on GitHub Actions against your project |
 
 Account-mode code is type checked, and its query column lists were checked against the migrated
 schema, but it has never talked to a running Supabase service. Expect to fix issues on first

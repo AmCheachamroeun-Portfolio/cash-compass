@@ -1,0 +1,96 @@
+# Daily read of one database row to reduce the risk of Supabase pausing a Free
+# project for inactivity. Setup and limits: "Automated health check" in README.md.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # 00:00 UTC, 07:00 in Cambodia
+  workflow_dispatch:
+
+# The job only calls Supabase, so the GitHub token gets no permissions.
+permissions: {}
+
+jobs:
+  health-check:
+    name: Check Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the health_check record
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          fail() {
+            echo "::error title=Supabase health check failed::$1"
+            echo "**Failed:** $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+
+          # Pasted secrets often carry a stray space or line break.
+          url="${SUPABASE_URL//[[:space:]]/}"
+          key="${SUPABASE_KEY//[[:space:]]/}"
+
+          missing=()
+          [[ -n "$url" ]] || missing+=(SUPABASE_URL)
+          [[ -n "$key" ]] || missing+=(SUPABASE_KEY)
+          if (( ${#missing[@]} )); then
+            fail "Configuration error: missing repository secret(s): ${missing[*]}. Add them under Settings > Secrets and variables > Actions."
+          fi
+
+          url="${url%/}"
+          url="${url%/rest/v1}"
+          if [[ "$url" != https://* || "$url" == *your-project-id* ]]; then
+            fail "Configuration error: SUPABASE_URL must be your project URL, like https://PROJECT-REF.supabase.co."
+          fi
+          if [[ "$key" == your-* ]]; then
+            fail "Configuration error: SUPABASE_KEY is still the placeholder."
+          fi
+
+          # Refuse privileged keys: new secret keys and legacy service_role tokens.
+          claims=""
+          if [[ "$key" == *.*.* ]]; then
+            claims="$(cut -d. -f2 <<< "$key" | tr '_-' '/+' | base64 --decode 2> /dev/null || true)"
+          fi
+          if [[ "$key" == sb_secret_* || "$claims" == *service_role* ]]; then
+            fail "Configuration error: SUPABASE_KEY is a privileged key. Use the publishable or anon key."
+          fi
+
+          # One GET request, no retries. The key is passed on standard input so it
+          # appears neither in the process list nor in the log.
+          body="$(mktemp)"
+          curl_exit=0
+          status="$(
+            printf 'apikey: %s\n' "$key" |
+              curl --silent --globoff --proto '=https' \
+                --connect-timeout 10 --max-time 20 \
+                --header @- --header 'Accept: application/json' \
+                --output "$body" --write-out '%{http_code}' \
+                "$url/rest/v1/health_check?select=id&limit=1"
+          )" || curl_exit=$?
+
+          if (( curl_exit != 0 )); then
+            fail "No complete response from Supabase (curl exit code $curl_exit; 6 = unknown host, 28 = timed out). Check SUPABASE_URL and that the project is not paused."
+          fi
+
+          if [[ "$status" != 200 ]]; then
+            # Show only the short error code, never the response body.
+            code="$(jq -r '.code? // empty' "$body" 2> /dev/null | tr -cd 'A-Za-z0-9_' | cut -c1-20 || true)"
+            case "$status" in
+              401 | 403) hint="Access was refused. Check SUPABASE_KEY, and with code 42501 apply the health_check migration." ;;
+              402) hint="Supabase has restricted the project. Check its dashboard." ;;
+              404) hint="Table not found. Apply the health_check migration and check SUPABASE_URL." ;;
+              540) hint="The project is paused. Resume it in the Supabase dashboard." ;;
+              5??) hint="Supabase could not process the request. Check the dashboard and status.supabase.com." ;;
+              *) hint="See troubleshooting in README.md." ;;
+            esac
+            fail "HTTP $status${code:+ (code $code)}. $hint"
+          fi
+
+          if [[ "$(jq -c . "$body" 2> /dev/null)" != '[{"id":1}]' ]]; then
+            fail "HTTP 200, but the health_check record was not returned. Run its migration again."
+          fi
+
+          echo "::notice title=Supabase health check passed::HTTP 200 and the health_check record was returned."
+          echo "**Passed:** HTTP 200 and the health_check record was returned." >> "$GITHUB_STEP_SUMMARY"
